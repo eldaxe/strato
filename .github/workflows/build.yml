@@ -1,9 +1,10 @@
-# A workflow to verify the build on every push to the master branch
+# A workflow to verify the build on every push to the master branch, it can also be started manually from the Actions tab
 name: Build
 
 on:
-  push: 
+  push:
     branches: [ master ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -13,6 +14,17 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Pin JIT Submodules
+        run: |
+          # dynarmic has no gitlink in the tree and audio-core must sit on the fork's commit rather than the recorded one,
+          # so both are fetched at their pinned commits here instead of relying on the checkout above
+          rm -rf app/libraries/dynarmic
+          git clone https://github.com/strato-emu/dynarmic.git app/libraries/dynarmic
+          git -C app/libraries/dynarmic checkout 993d166d13e8639fbbea21f7eb98c684ad1e2bcc
+          git -C app/libraries/dynarmic submodule update --init --recursive
+          git -C app/libraries/audio-core fetch origin
+          git -C app/libraries/audio-core checkout cbb6669d5088c07a3f1092eef0cba0a1248429de
 
       - name: Restore CCache
         uses: hendrikmuhs/ccache-action@v1.2
@@ -29,11 +41,11 @@ jobs:
             ${{ runner.os }}-gradle-${{ hashFiles('**/build.gradle') }}-
             ${{ runner.os }}-gradle-
 
-      - name: Install Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin' # Temurin should come pre-installed on GitHub-hosted runners
-          java-version: '17'
+          java-version: 17
+          distribution: "temurin"
 
       - name: Install Ninja Build
         run: |
@@ -45,4 +57,15 @@ jobs:
           CMAKE_C_COMPILER_LAUNCHER: "ccache"
           CMAKE_CXX_COMPILER_LAUNCHER: "ccache"
           CCACHE_COMPILERCHECK: "string:${{ env.NDK_VERSION }}" # Use NDK version instead of compiler timestamp
-        run: ./gradlew --no-daemon --stacktrace --build-cache --parallel --configure-on-demand assembleMainlineRelease
+        # The release build is signed with the debug signing config (see app/build.gradle), no keystore secrets are needed
+        run: ./gradlew --stacktrace --configuration-cache --build-cache --parallel --configure-on-demand assembleMainlineRelease
+
+      - name: Compute git short sha
+        shell: bash
+        run: echo "git_short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: strato-${{ env.git_short_sha }}-release.apk
+          path: app/build/outputs/apk/mainline/release/app-mainline-release.apk
