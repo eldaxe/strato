@@ -268,6 +268,7 @@ namespace skyline {
             memory::AddressSpaceType addressSpaceType{};
             span<u8> addressSpace{}; //!< The entire address space
             span<u8> codeBase36Bit{}; //!< A mapping in the lower 36 bits of the address space for mapping code and stack on 36-bit guests
+            span<u8> codeBase32Bit{}; //!< A mapping in the lower 32 bits of the address space for mapping code and stack on 32-bit guests
             span<u8> base{}; //!< The application-accessible address space (for 39-bit guests) or the heap/alias address space (for 36-bit guests)
             MemoryRegion code{};
             MemoryRegion alias{};
@@ -397,6 +398,8 @@ namespace skyline {
                 region = GetHostSpan(region);
                 if (addressSpaceType == memory::AddressSpaceType::AddressSpace36Bit)
                     return codeBase36Bit.contains(region) || base.contains(region);
+                else if (addressSpaceType == memory::AddressSpaceType::AddressSpace32Bit || addressSpaceType == memory::AddressSpaceType::AddressSpace32BitNoReserved)
+                    return codeBase32Bit.contains(region) || base.contains(region);
                 else
                     return base.contains(region);
             }

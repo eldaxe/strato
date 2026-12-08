@@ -11,6 +11,10 @@
 #include "KSyncObject.h"
 #include "KSharedMemory.h"
 
+namespace skyline::jit {
+    class Jit32;
+}
+
 namespace skyline {
     namespace kernel::type {
         /**
@@ -41,6 +45,7 @@ namespace skyline {
             size_t id; //!< The thread's ID (TID), assigned from a monotonically increasing counter in the parent process
 
             nce::ThreadContext ctx{}; //!< The context of the guest thread during the last SVC
+            std::shared_ptr<jit::Jit32> jitCore{}; //!< The JIT core executing this thread, only set for 32-bit guests which cannot run natively through NCE
             jmp_buf originalCtx; //!< The context of the host thread prior to jumping into guest code
 
             void *entry; //!< A function pointer to the thread's entry

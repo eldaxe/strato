@@ -7,6 +7,7 @@
 #include <common/trace.h>
 #include <nce.h>
 #include <os.h>
+#include <jit/jit32.h>
 #include "KProcess.h"
 #include "KThread.h"
 
@@ -104,6 +105,13 @@ namespace skyline::kernel::type {
             }
 
             TRACE_EVENT_BEGIN("guest", "Guest");
+
+            if (!parent->npdm.meta.flags.is64Bit) {
+                // 32-bit guest code cannot be executed natively by the host CPU, run it through the JIT until the thread exits
+                jitCore = std::make_shared<jit::Jit32>(state, *this);
+                jitCore->RunThread();
+                std::longjmp(originalCtx, true);
+            }
 
             asm volatile(
             "MRS X0, TPIDR_EL0\n\t"
@@ -233,11 +241,15 @@ namespace skyline::kernel::type {
         if (!killed && running) {
             statusCondition.wait(lock, [this]() { return ready || killed; });
             if (!killed) {
-                pthread_kill(pthread, SIGINT);
+                // A signal cannot safely interrupt JIT-compiled code, JIT threads are stopped through the JIT's halt mechanism instead
+                if (!jitCore)
+                    pthread_kill(pthread, SIGINT);
                 killed = true;
                 statusCondition.notify_all();
             }
         }
+        if (jitCore)
+            jitCore->HaltExecution();
         if (join)
             statusCondition.wait(lock, [this]() { return !running; });
     }
@@ -250,6 +262,8 @@ namespace skyline::kernel::type {
     }
 
     void KThread::ArmPreemptionTimer(std::chrono::nanoseconds timeToFire) {
+        if (jitCore)
+            return; // JIT threads are preempted cooperatively when their tick budget runs out, the preemption signal handler expects an NCE thread context
         std::unique_lock lock(statusMutex);
         statusCondition.wait(lock, [this]() { return ready || killed; });
         if (!killed && running) {

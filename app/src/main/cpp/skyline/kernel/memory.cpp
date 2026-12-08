@@ -196,6 +196,15 @@ namespace skyline::kernel {
     namespace {
         constexpr size_t RegionAlignment{1ULL << 21}; //!< The minimum alignment of a HOS memory region
 
+        namespace AS32bit {
+            constexpr size_t CodeRegionStart{0x800000}; //!< The start address of the code region (8MiB)
+            constexpr size_t CodeRegionSize{0x3F800000}; //!< The size of the code region, the stack and TLS/IO regions are shared with it (1016MiB)
+            constexpr size_t AliasRegionSize{0x40000000}; //!< The size of the alias region (1GiB)
+            constexpr size_t HeapRegionSize{0x40000000}; //!< The size of the heap region (1GiB)
+
+            constexpr size_t TotalSize{AliasRegionSize + HeapRegionSize};
+        }
+
         namespace AS36bit {
             constexpr size_t CodeRegionStart{0x8000000}; //!< The start address of the code region (128MiB)
             constexpr size_t CodeRegionSize{0x78000000}; //!< The size of the code region (2GiB - 128MiB)
@@ -222,10 +231,18 @@ namespace skyline::kernel {
         LOGD("Initializing VMM for {}", to_string(addressSpaceType));
 
         size_t baseSize{}, maxAddress{};
+        bool basePlaced{}; // If the switch has already placed the base carveout, the shared allocation below is skipped
         switch (type) {
             case memory::AddressSpaceType::AddressSpace32Bit:
-            case memory::AddressSpaceType::AddressSpace32BitNoReserved:
-                throw exception("32-bit address spaces are not supported");
+            case memory::AddressSpaceType::AddressSpace32BitNoReserved: {
+                addressSpace = span<u8>{reinterpret_cast<u8 *>(0), (1ULL << 32)};
+                baseSize = AS32bit::TotalSize;
+                maxAddress = addressSpace.size();
+                // Every guest address must stay below 2^32 as guest pointers are 32-bit, so the alias/heap carveout is placed at its guest addresses inside the address space rather than past the KGSL reservation
+                base = AllocateMappedRange(baseSize, RegionAlignment, AS32bit::CodeRegionStart + AS32bit::CodeRegionSize, maxAddress, false);
+                basePlaced = true;
+                break;
+            }
 
             case memory::AddressSpaceType::AddressSpace36Bit: {
                 addressSpace = span<u8>{reinterpret_cast<u8 *>(0), (1ULL << 36)};
@@ -248,9 +265,16 @@ namespace skyline::kernel {
         // Qualcomm KGSL (Kernel Graphic Support Layer/Kernel GPU driver) maps below 35-bits, reserving it causes KGSL to go OOM
         static constexpr size_t KgslReservedRegionSize{1ULL << 35};
 
-        base = AllocateMappedRange(baseSize, RegionAlignment, KgslReservedRegionSize, maxAddress, false);
+        if (!basePlaced)
+            base = AllocateMappedRange(baseSize, RegionAlignment, KgslReservedRegionSize, maxAddress, false);
 
         switch (type) {
+            case memory::AddressSpaceType::AddressSpace32Bit:
+            case memory::AddressSpaceType::AddressSpace32BitNoReserved: {
+                code = codeBase32Bit = AllocateMappedRange(AS32bit::CodeRegionSize, RegionAlignment, AS32bit::CodeRegionStart, maxAddress, false);
+                break;
+            }
+
             case memory::AddressSpaceType::AddressSpace36Bit: {
                 code = codeBase36Bit = AllocateMappedRange(AS36bit::CodeRegionSize, RegionAlignment, AS36bit::CodeRegionStart, KgslReservedRegionSize, false);
 
@@ -286,6 +310,25 @@ namespace skyline::kernel {
             throw exception("Non-aligned code region was used to initialize regions: {} - {}", fmt::ptr(codeRegion.data()), fmt::ptr(codeRegion.end().base()));
 
         switch (addressSpaceType) {
+            case memory::AddressSpaceType::AddressSpace32Bit:
+            case memory::AddressSpaceType::AddressSpace32BitNoReserved: {
+                // As a workaround if we can't place the code region at the base of the AS we mark it as inaccessible heap so rtld doesn't crash
+                if (codeBase32Bit.data() != reinterpret_cast<u8 *>(AS32bit::CodeRegionStart)) {
+                    MapInternal(std::pair<u8 *, ChunkDescriptor>(reinterpret_cast<u8 *>(AS32bit::CodeRegionStart), {
+                        .size = reinterpret_cast<size_t>(codeBase32Bit.data() - AS32bit::CodeRegionStart),
+                        .state = memory::states::Heap
+                    }));
+                }
+
+                // Place code, stack and TLS/IO in the lower 32 bits of the host AS and heap and alias right after the code region
+                code = span<u8>{codeBase32Bit.data(), codeBase32Bit.data() + AS32bit::CodeRegionSize};
+                stack = code; // stack is shared with code on 32-bit
+                tlsIo = stack; // TLS/IO is shared with stack on 32-bit
+                alias = span<u8>{base.data(), AS32bit::AliasRegionSize};
+                heap = span<u8>{alias.host.end().base(), AS32bit::HeapRegionSize};
+                break;
+            }
+
             case memory::AddressSpaceType::AddressSpace36Bit: {
                 // As a workaround if we can't place the code region at the base of the AS we mark it as inaccessible heap so rtld doesn't crash
                 if (codeBase36Bit.data() != reinterpret_cast<u8 *>(AS36bit::CodeRegionStart)) {

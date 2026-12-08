@@ -95,6 +95,11 @@ add_subdirectory("libraries/adrenotools")
 # Tessil Robin Map
 add_subdirectory("libraries/robin-map")
 
+# Dynarmic (A32 JIT for 32-bit guests)
+set(DYNARMIC_FRONTENDS "A32" CACHE STRING "" FORCE)
+set(DYNARMIC_USE_LLVM OFF CACHE BOOL "" FORCE)
+add_subdirectory("libraries/dynarmic")
+
 # Renderdoc in-app API
 include_directories("libraries/renderdoc")
 
@@ -153,6 +158,8 @@ add_library(skyline SHARED
         ${source_DIR}/skyline/kernel/svc.cpp
         ${source_DIR}/skyline/kernel/types/KProcess.cpp
         ${source_DIR}/skyline/kernel/types/KThread.cpp
+        ${source_DIR}/skyline/jit/jit32.cpp
+        ${source_DIR}/skyline/jit/coprocessor15.cpp
         ${source_DIR}/skyline/kernel/types/KTransferMemory.cpp
         ${source_DIR}/skyline/kernel/types/KSharedMemory.cpp
         ${source_DIR}/skyline/kernel/types/KMemory.cpp
@@ -397,5 +404,5 @@ target_include_directories(skyline PRIVATE ${source_DIR}/skyline)
 # target_precompile_headers(skyline PRIVATE ${source_DIR}/skyline/common.h) # PCH will currently break Intellisense
 target_compile_options(skyline PRIVATE -Wall -Wno-unknown-attributes -Wno-c++20-extensions -Wno-c++17-extensions -Wno-c99-designator -Wno-reorder -Wno-missing-braces -Wno-unused-variable -Wno-unused-private-field -Wno-dangling-else -Wconversion -fsigned-bitfields)
 
-target_link_libraries(skyline PRIVATE shader_recompiler audio_core)
+target_link_libraries(skyline PRIVATE shader_recompiler audio_core dynarmic)
 target_link_libraries_system(skyline android perfetto fmt lz4_static tzcode vkma mbedcrypto opus Boost::intrusive Boost::container Boost::preprocessor Boost::regex range-v3 adrenotools tsl::robin_map)
