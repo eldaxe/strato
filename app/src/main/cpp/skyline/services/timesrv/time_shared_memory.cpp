@@ -111,6 +111,12 @@ namespace skyline::service::timesrv::core {
         operationEvents.push_back(event);
     }
 
+    void SystemClockContextUpdateCallback::RemoveOperationEvent(const std::shared_ptr<kernel::type::KEvent> &event) {
+        std::scoped_lock lock{mutex};
+
+        operationEvents.remove(event);
+    }
+
     LocalSystemClockUpdateCallback::LocalSystemClockUpdateCallback(TimeSharedMemory &timeSharedMemory) : timeSharedMemory(timeSharedMemory) {}
 
     Result LocalSystemClockUpdateCallback::UpdateContext(const SystemClockContext &newContext) {

@@ -71,6 +71,11 @@ namespace skyline::service::timesrv::core {
         void AddOperationEvent(const std::shared_ptr<kernel::type::KEvent> &event);
 
         /**
+         * @brief Removes an operation event previously added with AddOperationEvent, so dead events are not signalled (and retained) forever
+         */
+        void RemoveOperationEvent(const std::shared_ptr<kernel::type::KEvent> &event);
+
+        /**
          * @brief Replaces the current context with the supplied one and signals events if the context differs from the last used one
          */
         virtual Result UpdateContext(const SystemClockContext &newContext) = 0;

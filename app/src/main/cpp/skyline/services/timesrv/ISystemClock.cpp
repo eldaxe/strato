@@ -13,6 +13,12 @@ namespace skyline::service::timesrv {
           writable(writeClock),
           ignoreUninitializedChecks(ignoreUninitializedChecks) {}
 
+    ISystemClock::~ISystemClock() {
+        // Unregister our operation event from the process-global clock core, otherwise it is retained and signalled forever
+        if (operationEvent)
+            core.RemoveOperationEvent(operationEvent);
+    }
+
     Result ISystemClock::GetCurrentTime(type::KSession &session, ipc::IpcRequest &request, ipc::IpcResponse &response) {
         if (!ignoreUninitializedChecks && !core.IsClockInitialized())
             return result::ClockUninitialized;

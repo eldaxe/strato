@@ -173,6 +173,11 @@ namespace skyline::service::timesrv::core {
             updateCallback->AddOperationEvent(event);
         }
 
+        void RemoveOperationEvent(const std::shared_ptr<kernel::type::KEvent> &event) {
+            if (updateCallback)
+                updateCallback->RemoveOperationEvent(event);
+        }
+
         void SetUpdateCallback(SystemClockContextUpdateCallback *callback) {
             updateCallback = callback;
         }
