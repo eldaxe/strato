@@ -179,6 +179,19 @@ class EmulationActivity : AppCompatActivity(), SurfaceHolder.Callback, View.OnTo
     private external fun updatePerformanceStatistics()
 
     /**
+     * Updates the performance statistics view every 250ms, kept as a field so it can be cancelled in [onDestroy] instead of rescheduling itself (and retaining this activity) forever
+     */
+    private val performanceStatsRunnable : Runnable = object : Runnable {
+        override fun run() {
+            updatePerformanceStatistics()
+            // We read the `VmRSS` value from the kernel
+            ramUsage = File("/proc/self/statm").readLines()[0].split(' ')[1].toLong() * 4096 / 1000000
+            binding.perfStats.text = "$fps FPS • $ramUsage MB"
+            binding.perfStats.postDelayed(this, 250)
+        }
+    }
+
+    /**
      * @see [InputHandler.initializeControllers]
      */
     @Suppress("unused")
@@ -316,6 +329,13 @@ class EmulationActivity : AppCompatActivity(), SurfaceHolder.Callback, View.OnTo
 
         binding.gameView.holder.addCallback(this)
 
+        // Registered once with this activity as the lifecycle owner so it is automatically removed on destroy, registering in onStart instead would add another callback on every start
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                returnFromEmulation()
+            }
+        })
+
         binding.gameView.setAspectRatio(
             when (emulationSettings.aspectRatio) {
                 0 -> Rational(16, 9)
@@ -336,17 +356,7 @@ class EmulationActivity : AppCompatActivity(), SurfaceHolder.Callback, View.OnTo
             if (emulationSettings.disableFrameThrottling)
                 binding.perfStats.setTextColor(getColor(R.color.colorPerfStatsSecondary))
 
-            binding.perfStats.apply {
-                postDelayed(object : Runnable {
-                    override fun run() {
-                        updatePerformanceStatistics()
-                        // We read the `VmRSS` value from the kernel
-                        ramUsage = File("/proc/self/statm").readLines()[0].split(' ')[1].toLong() * 4096 / 1000000
-                        text = "$fps FPS • $ramUsage MB"
-                        postDelayed(this, 250)
-                    }
-                }, 250)
-            }
+            binding.perfStats.postDelayed(performanceStatsRunnable, 250)
         }
 
         force60HzRefreshRate(!emulationSettings.maxRefreshRate)
@@ -414,16 +424,6 @@ class EmulationActivity : AppCompatActivity(), SurfaceHolder.Callback, View.OnTo
             GpuDriverHelper.forceMaxGpuClocks(false)
 
         pauseEmulator()
-    }
-
-    override fun onStart() {
-        super.onStart()
-
-        onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                returnFromEmulation()
-            }
-        })
     }
 
     override fun onResume() {
@@ -564,6 +564,9 @@ class EmulationActivity : AppCompatActivity(), SurfaceHolder.Callback, View.OnTo
         force60HzRefreshRate(false)
         if (emulationSettings.forceMaxGpuClocks)
             GpuDriverHelper.forceMaxGpuClocks(false)
+
+        binding.perfStats.removeCallbacks(performanceStatsRunnable)
+        inputHandler.shutdownMotionSensors()
 
         stopEmulation(false)
         vibrators.forEach { (_, vibrator) -> vibrator.cancel() }

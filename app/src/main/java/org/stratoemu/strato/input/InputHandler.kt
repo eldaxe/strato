@@ -131,8 +131,19 @@ class InputHandler(private val inputManager : InputManager, private val emulatio
         updateControllers()
     }
 
+    /**
+     * The sensor manager the motion sensors were registered with in [initialiseMotionSensors], kept so [shutdownMotionSensors] can unregister from it again
+     */
+    private var sensorManager : SensorManager? = null
+
+    /**
+     * The orientation listener enabled in [initialiseMotionSensors], kept so [shutdownMotionSensors] can disable it again
+     */
+    private var orientationEventListener : OrientationEventListener? = null
+
     fun initialiseMotionSensors(context : Context) {
         val sensorManager = context.getSystemService<SensorManager>() ?: return
+        this.sensorManager = sensorManager
         val sensorList = sensorManager.getSensorList(Sensor.TYPE_ALL)
         val hasRotationVector = sensorList.any { sensor -> sensor.type == Sensor.TYPE_ROTATION_VECTOR }
 
@@ -172,7 +183,19 @@ class InputHandler(private val inputManager : InputManager, private val emulatio
                         && currentOrientation < targetOrientation + epsilon
             }
         }
+        this.orientationEventListener = orientationEventListener
         orientationEventListener.enable()
+    }
+
+    /**
+     * Unregisters everything registered in [initialiseMotionSensors]
+     * @note This must be called when the owning activity is destroyed, otherwise the system sensor service retains this handler (and everything it references) and keeps delivering sensor events to it for the rest of the process lifetime
+     */
+    fun shutdownMotionSensors() {
+        sensorManager?.unregisterListener(this)
+        sensorManager = null
+        orientationEventListener?.disable()
+        orientationEventListener = null
     }
 
     /**
