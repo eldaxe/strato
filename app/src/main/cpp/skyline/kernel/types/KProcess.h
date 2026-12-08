@@ -43,7 +43,7 @@ namespace skyline {
             * @url https://switchbrew.org/wiki/Thread_Local_Storage
             */
             struct TlsPage {
-                u8 index{}; //!< The slots are assigned sequentially, this holds the index of the last TLS slot reserved
+                u8 usedMask{}; //!< A bitmask of the slots that are currently reserved, one bit per slot (TlsSlots == 8)
                 u8 *memory; //!< A single page sized memory allocation for this TLS page
 
                 TlsPage(u8 *memory);
@@ -53,6 +53,13 @@ namespace skyline {
                  * @note This function is not thread-safe and should be called exclusively by one thread at a time
                  */
                 u8 *ReserveSlot();
+
+                /**
+                 * @brief Frees a slot previously returned by ReserveSlot so it can be reserved again
+                 * @return Whether the supplied pointer was a reserved slot of this page
+                 * @note This function is not thread-safe and should be called exclusively by one thread at a time
+                 */
+                bool FreeSlot(u8 *slot);
             };
 
           public:
@@ -64,6 +71,7 @@ namespace skyline {
           private:
             std::shared_mutex handleMutex;
             std::vector<std::shared_ptr<KObject>> handles;
+            std::vector<size_t> freeHandleSlots; //!< Indices into `handles` that were closed and can be recycled for new handles, guarded by handleMutex
 
           public:
             KProcess(const DeviceState &state);
@@ -92,6 +100,11 @@ namespace skyline {
             u8 *AllocateTlsSlot();
 
             /**
+             * @brief Returns a TLS slot previously obtained from AllocateTlsSlot to the pool so it can be reused by another thread
+             */
+            void FreeTlsSlot(u8 *slot);
+
+            /**
              * @return A shared pointer to a KThread initialized with the specified values or nullptr, if thread creation has been disabled
              * @note The default values are for the main thread and will use values from the NPDM
              */
@@ -116,13 +129,24 @@ namespace skyline {
             HandleOut<objectClass> NewHandle(objectArgs... args) {
                 std::unique_lock lock(handleMutex);
 
+                // Recycle a slot freed by CloseHandle when possible so the handle table does not grow monotonically over a session
+                size_t slotIndex;
+                if (!freeHandleSlots.empty()) {
+                    slotIndex = freeHandleSlots.back();
+                    freeHandleSlots.pop_back();
+                } else {
+                    slotIndex = handles.size();
+                    handles.emplace_back(nullptr);
+                }
+                auto handle{static_cast<KHandle>(constant::BaseHandleIndex + slotIndex)};
+
                 std::shared_ptr<objectClass> item;
                 if constexpr (std::is_same<objectClass, KThread>())
-                    item = std::make_shared<objectClass>(state, constant::BaseHandleIndex + handles.size(), args...);
+                    item = std::make_shared<objectClass>(state, handle, args...);
                 else
                     item = std::make_shared<objectClass>(state, args...);
-                handles.push_back(std::static_pointer_cast<KObject>(item));
-                return {item, static_cast<KHandle>((constant::BaseHandleIndex + handles.size()) - 1)};
+                handles[slotIndex] = std::static_pointer_cast<KObject>(item);
+                return {item, handle};
             }
 
             /**
@@ -132,6 +156,14 @@ namespace skyline {
             template<typename objectClass>
             KHandle InsertItem(std::shared_ptr<objectClass> &item) {
                 std::unique_lock lock(handleMutex);
+
+                // Recycle a slot freed by CloseHandle when possible, see NewHandle
+                if (!freeHandleSlots.empty()) {
+                    size_t slotIndex{freeHandleSlots.back()};
+                    freeHandleSlots.pop_back();
+                    handles[slotIndex] = std::static_pointer_cast<KObject>(item);
+                    return static_cast<KHandle>(constant::BaseHandleIndex + slotIndex);
+                }
 
                 handles.push_back(std::static_pointer_cast<KObject>(item));
                 return static_cast<KHandle>((constant::BaseHandleIndex + handles.size()) - 1);
@@ -187,10 +219,16 @@ namespace skyline {
             }
 
             /**
-             * @brief Closes a handle in the handle table
+             * @brief Closes a handle in the handle table, recycling its slot for a future handle
              */
             void CloseHandle(KHandle handle) {
-                handles.at(handle - constant::BaseHandleIndex) = nullptr;
+                std::unique_lock lock(handleMutex);
+
+                auto &item{handles.at(handle - constant::BaseHandleIndex)};
+                if (item) {
+                    item = nullptr;
+                    freeHandleSlots.push_back(handle - constant::BaseHandleIndex);
+                }
             }
 
             /**

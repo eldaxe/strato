@@ -12,9 +12,29 @@ namespace skyline::kernel::type {
     KProcess::TlsPage::TlsPage(u8 *memory) : memory(memory) {}
 
     u8 *KProcess::TlsPage::ReserveSlot() {
-        if (index == constant::TlsSlots)
-            return nullptr;
-        return memory + (constant::TlsSlotSize * index++);
+        for (u8 slot{}; slot < constant::TlsSlots; slot++) {
+            if (!(usedMask & (1U << slot))) {
+                usedMask |= static_cast<u8>(1U << slot);
+                return memory + (constant::TlsSlotSize * slot);
+            }
+        }
+        return nullptr;
+    }
+
+    bool KProcess::TlsPage::FreeSlot(u8 *slot) {
+        if (slot < memory || slot >= (memory + constant::PageSize))
+            return false;
+
+        size_t offset{static_cast<size_t>(slot - memory)};
+        if (offset % constant::TlsSlotSize)
+            return false;
+
+        u8 slotIndex{static_cast<u8>(offset / constant::TlsSlotSize)};
+        if (!(usedMask & (1U << slotIndex)))
+            return false;
+
+        usedMask &= static_cast<u8>(~(1U << slotIndex));
+        return true;
     }
 
     KProcess::KProcess(const DeviceState &state) : memory(state), KSyncObject(state, KType::KProcess) {
@@ -91,6 +111,16 @@ namespace skyline::kernel::type {
         return tlsPage->ReserveSlot();
     }
 
+    void KProcess::FreeTlsSlot(u8 *slot) {
+        if (!slot)
+            return;
+
+        std::scoped_lock lock{tlsMutex};
+        for (auto &tlsPage : tlsPages)
+            if (tlsPage->FreeSlot(slot))
+                return;
+    }
+
     std::shared_ptr<KThread> KProcess::CreateThread(void *entry, u64 argument, void *stackTop, std::optional<i8> priority, std::optional<u8> idealCore) {
         std::scoped_lock guard{threadMutex};
         if (disableThreadCreation)
@@ -126,8 +156,9 @@ namespace skyline::kernel::type {
     }
 
     void KProcess::ClearHandleTable() {
-        std::shared_lock lock(handleMutex);
+        std::unique_lock lock(handleMutex);
         handles.clear();
+        freeHandleSlots.clear();
     }
 
     constexpr u32 HandleWaitersBit{1UL << 30}; //!< A bit which denotes if a mutex psuedo-handle has waiters or not

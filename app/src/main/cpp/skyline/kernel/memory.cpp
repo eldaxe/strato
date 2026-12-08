@@ -611,7 +611,8 @@ namespace skyline::kernel {
     void MemoryManager::RemoveRef(const std::shared_ptr<type::KMemory> &ptr) {
         auto i = std::find(memRefs.begin(), memRefs.end(), ptr);
 
-        if (*i == ptr) [[likely]]
+        // Guard against the entry not being present: dereferencing end() here was UB and an unmatched unmap could corrupt memory
+        if (i != memRefs.end()) [[likely]]
             memRefs.erase(i);
     }
 

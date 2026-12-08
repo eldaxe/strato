@@ -63,6 +63,12 @@ namespace skyline::kernel::type {
 
             Signal();
 
+            if (ctx.tpidrroEl0) {
+                // Return the TLS slot to the process pool so a later thread can reuse it instead of consuming a fresh slot/page
+                parent->FreeTlsSlot(ctx.tpidrroEl0);
+                ctx.tpidrroEl0 = nullptr;
+            }
+
             if (threadName[0] != 'H' || threadName[1] != 'O' || threadName[2] != 'S' || threadName[3] != '-') {
                 if (int result{pthread_setname_np(pthread, threadName.data())})
                     LOGW("Failed to set the thread name: {}", strerror(result));
