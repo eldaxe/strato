@@ -131,6 +131,30 @@ data class AppEntry(
  */
 internal class RomFile(context : Context, format : RomFormat, uri : Uri, systemLanguage : Int) {
     /**
+     * Decodes a raw icon while capping its largest dimension to [MAX_ICON_SIZE] pixels
+     * @note Icons are retained in memory for every item in the library while they are only ever displayed as small thumbnails, so decoding an oversized icon at full size wastes memory for the whole session
+     */
+    private fun decodeIcon(icon : ByteArray) : Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(icon, 0, icon.size, options)
+
+        var sampleSize = 1
+        while (maxOf(options.outWidth, options.outHeight) / (sampleSize * 2) >= MAX_ICON_SIZE)
+            sampleSize *= 2
+
+        options.inSampleSize = sampleSize
+        options.inJustDecodeBounds = false
+        return BitmapFactory.decodeByteArray(icon, 0, icon.size, options)
+    }
+
+    companion object {
+        /**
+         * The maximum size of a decoded game icon in pixels, Switch icons are natively 256x256 so this only downscales oversized icons
+         */
+        private const val MAX_ICON_SIZE = 256
+    }
+
+    /**
      * @note This field is filled in by native code
      */
     private var applicationName : String? = null
@@ -172,7 +196,7 @@ internal class RomFile(context : Context, format : RomFormat, uri : Uri, systemL
                 applicationTitleId?.let { titleId ->
                     applicationAuthor?.let { author ->
                         rawIcon?.let { icon ->
-                            AppEntry(name, version, titleId, author, BitmapFactory.decodeByteArray(icon, 0, icon.size), format, uri, result)
+                            AppEntry(name, version, titleId, author, decodeIcon(icon), format, uri, result)
                         }
                     }
                 }
