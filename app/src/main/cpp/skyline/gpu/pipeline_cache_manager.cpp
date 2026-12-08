@@ -34,7 +34,9 @@ namespace skyline::gpu {
             if (writeQueue.empty())
                 stream.flush();
 
-            writeCondition.wait(lock, [this] { return !writeQueue.empty(); });
+            writeCondition.wait(lock, [this] { return !writeQueue.empty() || writerShouldStop; });
+            if (writeQueue.empty())
+                return; // Destructor requested a stop and the queue has been drained
             auto bundle{std::move(writeQueue.front())};
             writeQueue.pop();
             lock.unlock();
@@ -107,6 +109,17 @@ namespace skyline::gpu {
         // Merge any staging changes into the main file before starting the writer thread
         MergeStaging();
         writerThread = std::thread(&PipelineCacheManager::Run, this);
+    }
+
+    PipelineCacheManager::~PipelineCacheManager() {
+        // The writer thread looped forever with no way to stop it, leaking the thread (and this object) for every GPU instance
+        {
+            std::scoped_lock lock(writeMutex);
+            writerShouldStop = true;
+        }
+        writeCondition.notify_all();
+        if (writerThread.joinable())
+            writerThread.join();
     }
 
     void PipelineCacheManager::QueueWrite(std::unique_ptr<interconnect::PipelineStateBundle> bundle) {

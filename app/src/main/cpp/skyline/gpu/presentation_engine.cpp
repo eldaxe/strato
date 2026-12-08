@@ -40,6 +40,11 @@ namespace skyline::gpu {
         if (!env->IsSameObject(jSurface, nullptr))
             env->DeleteGlobalRef(jSurface);
 
+        if (window) {
+            ANativeWindow_release(window);
+            window = nullptr;
+        }
+
         if (choreographerThread.joinable()) {
             if (choreographerLooper) {
                 choreographerStop = true;
@@ -352,6 +357,13 @@ namespace skyline::gpu {
             jSurface = env->NewGlobalRef(newSurface);
 
         vkSwapchain.reset();
+        vkSurface.reset();
+
+        if (window) {
+            // ANativeWindow_fromSurface acquires a reference that must be released, the old window was previously just overwritten and leaked on every surface change
+            ANativeWindow_release(window);
+            window = nullptr;
+        }
 
         if (jSurface) {
             window = ANativeWindow_fromSurface(env, jSurface);
