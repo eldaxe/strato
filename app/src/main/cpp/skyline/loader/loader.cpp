@@ -106,6 +106,10 @@ namespace skyline::loader {
         return {guestBase, size, executableGuestBase + executable.text.offset};
     }
 
+    void Loader::UnloadExecutable(void *patchStart) {
+        executables.erase(std::remove_if(executables.begin(), executables.end(), [patchStart](const ExecutableSymbolicInfo &info) { return info.patchStart == patchStart; }), executables.end());
+    }
+
     template<ElfSymbol ElfSym>
     Loader::SymbolInfo Loader::ResolveSymbol(void *ptr) {
         auto executable{std::lower_bound(executables.begin(), executables.end(), ptr, [](const ExecutableSymbolicInfo &it, void *ptr) { return it.programEnd < ptr; })};

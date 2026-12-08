@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <unordered_set>
+#include <unordered_map>
 #include <services/serviceman.h>
 
 namespace skyline::service::ro {
@@ -26,7 +26,16 @@ namespace skyline::service::ro {
             JitPlugin = 1
         };
 
-        std::unordered_set<std::array<u8, 0x20>, util::ObjectHash<std::array<u8, 0x20>>> loadedNros{};
+        /**
+         * @brief Bookkeeping for a single loaded NRO, everything needed to unload it again
+         */
+        struct LoadedModule {
+            u64 sourceAddress; //!< The guest address of the NRO image that was passed to LoadModule, UnloadModule identifies modules by this address
+            u8 *base; //!< The guest base address the module was loaded at (including its patch/hook reservation)
+            size_t size; //!< The total size of the loaded module at `base`
+        };
+
+        std::unordered_map<std::array<u8, 0x20>, LoadedModule, util::ObjectHash<std::array<u8, 0x20>>> loadedNros{};
 
         Result RegisterModuleInfoImpl(u64 nrrAddress, u64 nrrSize, NrrKind nrrKind);
 

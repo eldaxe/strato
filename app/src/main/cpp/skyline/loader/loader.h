@@ -91,6 +91,12 @@ namespace skyline::loader {
          */
         ExecutableLoadInfo LoadExecutable(const std::shared_ptr<kernel::type::KProcess> &process, const DeviceState &state, Executable &executable, size_t offset = 0, const std::string &name = {}, bool dynamicallyLinked = false);
 
+        /**
+         * @brief Removes the symbolic information for the executable whose patch section starts at the given host address
+         * @note This only drops the Loader's bookkeeping, unmapping the executable's memory is the caller's responsibility
+         */
+        void UnloadExecutable(void *patchStart);
+
         std::optional<vfs::NACP> nacp;
         std::shared_ptr<vfs::Backing> romFs;
 

@@ -32,7 +32,7 @@ namespace skyline::service::ro {
         std::array<u8, 0x20> hash{};
         mbedtls_sha256_ret(data.data(), data.size(), hash.data(), 0);
 
-        if (!loadedNros.emplace(hash).second)
+        if (loadedNros.contains(hash))
             return result::AlreadyLoaded;
 
         // We don't handle NRRs here since they're purely used for signature verification which we will never do
@@ -81,12 +81,33 @@ namespace skyline::service::ro {
 
         auto loadInfo{state.loader->LoadExecutable(state.process, state, executable, static_cast<size_t>(ptr - state.process->memory.base.data()), util::HexDump(hash) + ".nro")};
 
+        // Only record the module as loaded once it has actually been mapped, a failed load must not block a later retry with AlreadyLoaded
+        loadedNros.emplace(hash, LoadedModule{.sourceAddress = nroAddress, .base = loadInfo.base, .size = loadInfo.size});
+
         response.Push(loadInfo.entry);
         return {};
     }
 
     Result IRoInterface::UnloadModule(type::KSession &session, ipc::IpcRequest &request, ipc::IpcResponse &response) {
-        LOGE("Module unloading is unimplemented!");
+        u64 pid{request.Pop<u64>()};
+        u64 nroAddress{request.Pop<u64>()};
+
+        auto it{std::find_if(loadedNros.begin(), loadedNros.end(), [nroAddress](const auto &entry) { return entry.second.sourceAddress == nroAddress; })};
+        if (it == loadedNros.end()) {
+            LOGW("UnloadModule called for a module that is not loaded: 0x{:X}", nroAddress);
+            return result::InvalidNro;
+        }
+
+        auto &module{it->second};
+
+        // Drop the symbolic information first so symbol resolution cannot reference the region once it is unmapped
+        u8 *hostBase{state.process->memory.code.host.data() + static_cast<size_t>(module.base - state.process->memory.code.guest.data())};
+        state.loader->UnloadExecutable(hostBase);
+
+        // Unmap the whole loaded image (patch/hook reservation + .text + .rodata + .data + .bss), returning its address space and backing pages
+        state.process->memory.UnmapMemory(span<u8>{module.base, module.size});
+
+        loadedNros.erase(it);
         return {};
     }
 
