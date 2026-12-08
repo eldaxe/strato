@@ -98,6 +98,9 @@ add_subdirectory("libraries/robin-map")
 # Dynarmic (A32 JIT for 32-bit guests)
 set(DYNARMIC_FRONTENDS "A32" CACHE STRING "" FORCE)
 set(DYNARMIC_USE_LLVM OFF CACHE BOOL "" FORCE)
+# Dynarmic defaults to generating install/export rules even as a subproject, those fail at generate time as its
+# boost/fmt dependency targets are not part of any export set in this project; nothing here is ever installed
+set(DYNARMIC_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory("libraries/dynarmic")
 
 # Renderdoc in-app API
