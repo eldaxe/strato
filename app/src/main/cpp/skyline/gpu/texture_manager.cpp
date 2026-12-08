@@ -28,6 +28,7 @@ namespace skyline::gpu {
 
         std::shared_ptr<Texture> match{};
         boost::container::small_vector<std::shared_ptr<Texture>, 4> matches{};
+        boost::container::small_vector<std::shared_ptr<Texture>, 4> overlaps{}; //!< All distinct textures that overlap the guest texture, used for eviction when a new texture is created
         auto mappingEnd{std::upper_bound(textures.begin(), textures.end(), guestMapping, [guestMapping](const auto &value, const auto &element) {
             return guestMapping.end() < element.end();
         })}, hostMapping{std::lower_bound(mappingEnd, textures.end(), guestMapping, [guestMapping](const auto &value, const auto &element) {
@@ -40,6 +41,9 @@ namespace skyline::gpu {
         u32 matchLayer{};
 
         while (hostMapping != textures.begin() && (--hostMapping)->end() > guestMapping.begin()) {
+            if (std::find(overlaps.begin(), overlaps.end(), hostMapping->texture) == overlaps.end())
+                overlaps.push_back(hostMapping->texture);
+
             auto &hostMappings{hostMapping->texture->guest->mappings};
             if (!hostMapping->contains(guestMapping) || hostMapping->texture->replaced)
                 continue;
@@ -133,11 +137,25 @@ namespace skyline::gpu {
         for (auto &texture : matches)
             texture->SynchronizeGuest(false, true);
 
+        // Evict overlapping textures that nothing outside this manager references anymore (the deletion step 4.2 above was never implemented, so textures accumulated for the whole session)
+        // Texture destruction is safe here: ~Texture synchronizes any GPU-dirty data back to the guest before freeing the backing
+        for (auto &overlap : overlaps) {
+            size_t managerRefs{static_cast<size_t>(std::count_if(textures.begin(), textures.end(), [&overlap](const TextureMapping &mapping) { return mapping.texture == overlap; }))};
+            size_t matchRefs{static_cast<size_t>(std::count(matches.begin(), matches.end(), overlap))};
+            // References are held by: the manager's mappings, `matches`, and the single entry in `overlaps` itself
+            if (overlap.use_count() == static_cast<long>(managerRefs + matchRefs + 1))
+                textures.erase(std::remove_if(textures.begin(), textures.end(), [&overlap](const TextureMapping &mapping) { return mapping.texture == overlap; }), textures.end());
+        }
+
         // Create a texture as we cannot find one that matches
         auto texture{std::make_shared<Texture>(gpu, guestTexture)};
         texture->SetupGuestMappings();
         texture->TransitionLayout(vk::ImageLayout::eGeneral);
         auto it{texture->guest->mappings.begin()};
+        // Recompute the insertion point as the eviction above may have erased entries and invalidated `mappingEnd`
+        mappingEnd = std::upper_bound(textures.begin(), textures.end(), guestMapping, [guestMapping](const auto &value, const auto &element) {
+            return guestMapping.end() < element.end();
+        });
         textures.emplace(mappingEnd, TextureMapping{texture, it, guestMapping});
         while ((++it) != texture->guest->mappings.end()) {
             guestMapping = *it;
