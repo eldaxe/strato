@@ -618,17 +618,25 @@ namespace skyline::kernel {
 
     size_t MemoryManager::GetUserMemoryUsage() {
         std::shared_lock lock{mutex};
-        size_t size{};
 
-        auto currChunk = chunks.lower_bound(heap.guest.data());
-
-        while (currChunk->first < heap.guest.end().base()) {
-            if (currChunk->second.state == memory::states::Heap)
-                size += currChunk->second.size;
-            ++currChunk;
+        // Only count chunks that are actually mapped as heap or code, the size of the whole regions would over-report usage as they are mostly unmapped reservations
+        size_t heapSize{};
+        auto heapChunk = chunks.lower_bound(heap.guest.data());
+        while (heapChunk->first < heap.guest.end().base()) {
+            if (heapChunk->second.state == memory::states::Heap)
+                heapSize += heapChunk->second.size;
+            ++heapChunk;
         }
 
-        return size + code.size() + state.process->mainThreadStack.size();
+        size_t codeSize{};
+        auto codeChunk = chunks.lower_bound(code.guest.data());
+        while (codeChunk->first < code.guest.end().base()) {
+            if (codeChunk->second.state == memory::states::Code || codeChunk->second.state == memory::states::CodeMutable)
+                codeSize += codeChunk->second.size;
+            ++codeChunk;
+        }
+
+        return heapSize + codeSize + state.process->mainThreadStack.size();
     }
 
     size_t MemoryManager::GetSystemResourceUsage() {
