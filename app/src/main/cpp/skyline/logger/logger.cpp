@@ -73,8 +73,14 @@ namespace skyline {
      * @brief The implementation class of the logger, holds instance data and the writer thread
      */
     class AsyncLogger::Impl {
+        static constexpr size_t MaxLogFileSize{32 * 1024 * 1024}; //!< The maximum size of the log file on disk before it is rotated once and then closed for the rest of the session
+
         std::mutex fileMutex; //!< Synchronizes write operations to the log file
         std::ofstream logFile; //!< An output stream to the log file
+        std::filesystem::path logPath; //!< The path of the log file, kept so it can be reopened when rotating
+        size_t logFileBytes{}; //!< The amount of bytes written to the log file since it was last (re)opened
+        bool logFileRotated{}; //!< If the log file has already been rotated during this session
+        bool logFileFull{}; //!< If the log file has filled up after rotation and no more messages should be written to it
         log_time_point start; //!< A time point when the logger was started, used as the base for all log timestamps
         std::atomic<log_time_point> stop; //!< A time point when the logger was stopped, used by the writer thread to know when to stop
 
@@ -93,7 +99,7 @@ namespace skyline {
         /**
          * @brief Constructs an instance that writes logs to the file at the given path
          */
-        Impl(AsyncLogger::LogLevel level, const std::filesystem::path &path) : currentLevel(level) {
+        Impl(AsyncLogger::LogLevel level, const std::filesystem::path &path) : currentLevel(level), logPath(path) {
             start = clock::now();
             std::filesystem::create_directories(path.parent_path());
             logFile.open(path, std::ios::trunc);
@@ -186,15 +192,33 @@ namespace skyline {
 
             std::scoped_lock lock{fileMutex};
 
+            if (logFileFull)
+                return;
+
             // LEVEL__ | ______TIME | ____THREAD_____ | MESSAGE
-            logFile << fmt::format(
+            auto line{fmt::format(
                 "{:7} | {:>10} | {:^15} | {}\n",
                 levelTag[static_cast<u32>(message.level)],
                 duration_cast<microseconds>(message.time - start).count(),
                 message.threadContext->GetThreadName().data(),
                 message.str
-            );
+            )};
+            logFile << line;
             logFile.flush();
+
+            // Bound the size of the log file on disk as it would otherwise grow without limit during a long session, logcat output is unaffected
+            // The file is rotated once by starting it over, if it fills up again then file output stops for the rest of the session
+            logFileBytes += line.size();
+            if (logFileBytes >= MaxLogFileSize) {
+                if (!logFileRotated) {
+                    logFile.close();
+                    logFile.open(logPath, std::ios::trunc);
+                    logFileBytes = 0;
+                    logFileRotated = true;
+                } else {
+                    logFileFull = true;
+                }
+            }
         }
     };
 
