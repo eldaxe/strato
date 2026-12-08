@@ -125,6 +125,12 @@ namespace skyline::kernel::type {
         std::scoped_lock guard{threadMutex};
         if (disableThreadCreation)
             return nullptr;
+
+        // Reap threads that have exited so their objects (and their preemption timers) are released instead of accumulating in `threads` for the process lifetime
+        // The main thread (index 0) is never reaped as the process owns its stack and other code refers to it as threads[0]
+        // An exited thread that is still referenced by an open guest handle survives via the handle table's shared_ptr until the guest closes that handle
+        if (threads.size() > 1)
+            threads.erase(std::remove_if(std::next(threads.begin()), threads.end(), [](const std::shared_ptr<KThread> &thread) { return thread->hasExited.load(); }), threads.end());
         if (!stackTop && threads.empty()) { //!< Main thread stack is created by the kernel and owned by the process
             bool isAllocated{};
 
@@ -149,7 +155,7 @@ namespace skyline::kernel::type {
             stackTop = pageCandidate + state.process->npdm.meta.mainThreadStackSize;
             mainThreadStack = span<u8>(pageCandidate, state.process->npdm.meta.mainThreadStackSize);
         }
-        size_t tid{threads.size() + 1}; //!< The first thread is HOS-1 rather than HOS-0, this is to match the HOS kernel's behaviour
+        size_t tid{nextThreadId++}; //!< The first thread is HOS-1 rather than HOS-0, this is to match the HOS kernel's behaviour
         auto thread{NewHandle<KThread>(this, tid, entry, argument, stackTop, priority ? *priority : state.process->npdm.meta.mainThreadPriority, idealCore ? *idealCore : state.process->npdm.meta.idealCore).item};
         threads.push_back(thread);
         return thread;

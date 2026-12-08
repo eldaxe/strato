@@ -58,6 +58,7 @@ namespace skyline::kernel::type {
                 std::scoped_lock lock{statusMutex};
                 running = false;
                 ready = false;
+                hasExited = true;
                 statusCondition.notify_all();
             }
 

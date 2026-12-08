@@ -31,6 +31,7 @@ namespace skyline {
             bool disableThreadCreation{}; //!< Whether to disable thread creation, we use this to prevent thread creation after all threads have been killed
             std::atomic_bool alreadyKilled{}; //!< If the process has already been killed prior so there's no need to redundantly kill it again
             std::vector<std::shared_ptr<KThread>> threads;
+            size_t nextThreadId{1}; //!< The ID to assign to the next created thread, monotonically increasing so IDs are never reused even after exited threads are reaped
 
             using SyncWaiters = std::multimap<void *, std::shared_ptr<KThread>>;
             std::mutex syncWaiterMutex; //!< Synchronizes all mutations to the map to prevent races

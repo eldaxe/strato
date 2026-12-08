@@ -35,9 +35,10 @@ namespace skyline {
             bool running{false}; //!< If the host thread that corresponds to this thread is running, this doesn't reflect guest scheduling changes
             bool ready{false}; //!< If this thread is ready to recieve signals or not
             bool killed{false}; //!< If this thread was previously running and has been killed
+            std::atomic_bool hasExited{}; //!< If the host thread has finished executing, set at the end of StartThread so the parent process can reap this object
 
             KHandle handle;
-            size_t id; //!< Index of thread in parent process's KThread vector
+            size_t id; //!< The thread's ID (TID), assigned from a monotonically increasing counter in the parent process
 
             nce::ThreadContext ctx{}; //!< The context of the guest thread during the last SVC
             jmp_buf originalCtx; //!< The context of the host thread prior to jumping into guest code
