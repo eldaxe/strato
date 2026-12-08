@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright © 2020 Skyline Team and Contributors (https://github.com/skyline-emu/)
 
+#include <atomic>
 #include <csignal>
 #include <pthread.h>
 #include <android/asset_manager_jni.h>
@@ -84,11 +85,15 @@ extern "C" JNIEXPORT void Java_org_stratoemu_strato_EmulationActivity_executeApp
     auto start{std::chrono::steady_clock::now()};
 
     // Initialize tracing
-    perfetto::TracingInitArgs args;
-    args.backends |= perfetto::kSystemBackend;
-    args.shmem_size_hint_kb = 0x200000;
-    perfetto::Tracing::Initialize(args);
-    perfetto::TrackEvent::Register();
+    // Perfetto tracing is process-global state and initializing it again for every game launched in the same process is an error in the SDK which retains the first initialization, so only initialize it once per process
+    static std::atomic_bool tracingInitialized{};
+    if (!tracingInitialized.exchange(true)) {
+        perfetto::TracingInitArgs args;
+        args.backends |= perfetto::kSystemBackend;
+        args.shmem_size_hint_kb = 0x200000;
+        perfetto::Tracing::Initialize(args);
+        perfetto::TrackEvent::Register();
+    }
 
     try {
         skyline::JniString nativeLibraryPath(env, nativeLibraryPathJstring);
@@ -164,8 +169,12 @@ extern "C" JNIEXPORT void Java_org_stratoemu_strato_EmulationActivity_changeAudi
 
 extern "C" JNIEXPORT void Java_org_stratoemu_strato_EmulationActivity_updatePerformanceStatistics(JNIEnv *env, jobject thiz) {
     static jclass clazz{};
-    if (!clazz)
-        clazz = env->GetObjectClass(thiz);
+    if (!clazz) {
+        // GetObjectClass returns a local reference, promote it to a global reference so the class stays valid for the process lifetime without leaking the local reference on this long-lived thread
+        auto localClass{env->GetObjectClass(thiz)};
+        clazz = static_cast<jclass>(env->NewGlobalRef(localClass));
+        env->DeleteLocalRef(localClass);
+    }
 
     static jfieldID fpsField{};
     if (!fpsField)
