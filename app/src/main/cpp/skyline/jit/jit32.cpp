@@ -3,6 +3,7 @@
 
 #include <dynarmic/interface/exclusive_monitor.h>
 #include <nce.h>
+#include <common/settings.h>
 #include <common/signal.h>
 #include <common/trace.h>
 #include <kernel/svc.h>
@@ -100,7 +101,7 @@ namespace skyline::jit {
         auto chunk{state.process->memory.GetChunk(reinterpret_cast<u8 *>(address))};
         if (!chunk || chunk->second.state == memory::states::Unmapped)
             return nullptr;
-        if (static_cast<size_t>(address - chunk->first) + size > chunk->second.size)
+        if (static_cast<size_t>(reinterpret_cast<u8 *>(address) - chunk->first) + size > chunk->second.size)
             return nullptr;
         // Guest addresses are host addresses in Strato's memory model, a validated guest pointer can be used directly
         return reinterpret_cast<u8 *>(address);

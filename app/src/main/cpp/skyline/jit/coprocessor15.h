@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <common/base.h>
 #include <dynarmic/interface/A32/coprocessor.h>
 
 namespace skyline::jit {
