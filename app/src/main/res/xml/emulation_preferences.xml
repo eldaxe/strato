@@ -73,12 +73,11 @@
             app:key="respect_display_cutout"
             app:title="@string/respect_display_cutout" />
         <SwitchPreferenceCompat
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:summaryOff="@string/enable_foldable_layout_disabled"
             android:summaryOn="@string/enable_foldable_layout_enabled"
             app:key="enable_foldable_layout"
-            app:title="@string/enable_foldable_layout"
-            app:isPreferenceVisible="false"/>
+            app:title="@string/enable_foldable_layout" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:summaryOff="@string/show_pause_button_disabled"
@@ -116,7 +115,7 @@
             app:key="disable_frame_throttling"
             app:title="@string/disable_frame_throttling" />
         <SeekBarPreference
-            android:defaultValue="4"
+            android:defaultValue="6"
             android:max="6"
             android:min="1"
             android:summary="@string/executor_slot_count_scale_desc"
