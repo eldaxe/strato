@@ -90,6 +90,7 @@ namespace skyline {
         Setting<bool> enableFastGpuReadbackHack; //!< If the CPU texture readback skipping hack should be used
         Setting<bool> enableFastReadbackWrites; //!< If buffers should be treated as CPU dirty when written with the readback hack
         Setting<bool> disableSubgroupShuffle; //!< If shader subgroup suffle operations should be ignored
+        Setting<bool> enableJit32FastMemoryAccess; //!< If the 32-bit JIT should skip validating guest memory accesses against the kernel chunk map, faster but an invalid access faults the host instead of being reported cleanly
 
         // Audio
         Setting<bool> isAudioOutputDisabled; //!< Disables audio output

@@ -46,6 +46,7 @@ data class NativeSettings(
     var enableFastGpuReadbackHack : Boolean,
     var enableFastReadbackWrites : Boolean,
     var disableSubgroupShuffle : Boolean,
+    var enableJit32FastMemoryAccess : Boolean,
 
     // Debug
     var logLevel : Int,
@@ -78,6 +79,7 @@ data class NativeSettings(
         pref.enableFastGpuReadbackHack,
         pref.enableFastReadbackWrites,
         pref.disableSubgroupShuffle,
+        pref.enableJit32FastMemoryAccess,
         pref.logLevel,
         BuildConfig.BUILD_TYPE != "release" && pref.validationLayer,
         pref.presentMode

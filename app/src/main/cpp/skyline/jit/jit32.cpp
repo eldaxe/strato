@@ -94,6 +94,9 @@ namespace skyline::jit {
     }
 
     u8 *Jit32::ValidateAccess(u32 address, size_t size) {
+        if (*state.settings->enableJit32FastMemoryAccess)
+            // Fast path: guest addresses are host addresses, trust the pointer without a chunk lookup. An invalid access faults the host instead of being reported cleanly, this is an opt-in hack
+            return reinterpret_cast<u8 *>(address);
         auto chunk{state.process->memory.GetChunk(reinterpret_cast<u8 *>(address))};
         if (!chunk || chunk->second.state == memory::states::Unmapped)
             return nullptr;

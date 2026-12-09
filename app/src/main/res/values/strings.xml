@@ -159,6 +159,9 @@
     <string name="enable_fast_readback_writes_enabled">Fast readback writes are enabled</string>
     <string name="enable_fast_readback_writes_disabled">Fast readback writes are disabled</string>
     <string name="disable_subgroup_shuffle">Disable GPU Subgroup Shuffle</string>
+    <string name="jit32_fast_memory_access">JIT32 Fast Memory Access</string>
+    <string name="jit32_fast_memory_access_enabled">The 32-bit JIT accesses guest memory without validating it first, this is faster but an invalid access can crash the app (Only affects 32-bit games)</string>
+    <string name="jit32_fast_memory_access_disabled">The 32-bit JIT validates every guest memory access, this is slower but invalid accesses are handled cleanly</string>
     <string name="disable_subgroup_shuffle_enabled">Shader subgroup shuffle operations are disabled, may cause severe graphical issues</string>
     <string name="disable_subgroup_shuffle_disabled">Shader subgroup shuffle operations are enabled, ensures maximum accuracy</string>
     <!-- Settings - Debug -->

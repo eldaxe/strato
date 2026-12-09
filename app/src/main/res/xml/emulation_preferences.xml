@@ -201,6 +201,12 @@
             android:summaryOn="@string/disable_subgroup_shuffle_enabled"
             app:key="disable_subgroup_shuffle"
             app:title="@string/disable_subgroup_shuffle" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:summaryOff="@string/jit32_fast_memory_access_disabled"
+            android:summaryOn="@string/jit32_fast_memory_access_enabled"
+            app:key="enable_jit32_fast_memory_access"
+            app:title="@string/jit32_fast_memory_access" />
     </PreferenceCategory>
     <PreferenceCategory
         android:key="category_debug"
