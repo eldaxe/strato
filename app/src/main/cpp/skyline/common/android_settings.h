@@ -61,6 +61,7 @@ namespace skyline {
             logLevel = ktSettings.GetInt<skyline::AsyncLogger::LogLevel>("logLevel");
             validationLayer = ktSettings.GetBool("validationLayer");
             enableTextureOverlapEviction = ktSettings.GetBool("enableTextureOverlapEviction");
+            disableUbwc = ktSettings.GetBool("disableUbwc");
         };
     };
 }

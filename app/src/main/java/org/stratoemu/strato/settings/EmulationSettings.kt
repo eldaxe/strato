@@ -72,6 +72,7 @@ class EmulationSettings private constructor(context : Context, prefName : String
 
     // Developer
     var enableTextureOverlapEviction by sharedPreferences(context, false, prefName = prefName)
+    var disableUbwc by sharedPreferences(context, false, prefName = prefName)
 
     /**
      * Copies all settings from the global settings to this instance.

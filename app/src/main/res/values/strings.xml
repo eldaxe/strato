@@ -173,6 +173,9 @@
     <string name="texture_overlap_eviction">Texture Overlap Eviction</string>
     <string name="texture_overlap_eviction_enabled">Unreferenced textures that overlap a newly created texture are evicted (Lower memory use)</string>
     <string name="texture_overlap_eviction_disabled">Overlapping textures are retained for the whole session, as in stock Strato (Higher memory use)</string>
+    <string name="disable_ubwc">Disable UBWC</string>
+    <string name="disable_ubwc_enabled">All textures are created with a mutable format, disabling UBWC compression (Workaround for graphical artifacts in some games, slower)</string>
+    <string name="disable_ubwc_disabled">UBWC compression is left enabled as the driver decides (Faster)</string>
     <!-- Settings - Debug -->
     <string name="debug">Debug</string>
     <string name="log_level">Log Level</string>

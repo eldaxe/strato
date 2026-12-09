@@ -109,6 +109,7 @@ namespace skyline {
 
         // Developer
         Setting<bool> enableTextureOverlapEviction{false}; //!< If textures that overlap a newly created texture and are no longer referenced outside the texture manager are evicted, this defaults to off as evicting a texture whose GPU cycle is still pending deadlocks the submitting thread (confirmed as the Beach Buggy Racing 2 menu freeze), the stock behaviour of retaining them for the whole session is kept until the eviction is made fence-aware
+        Setting<bool> disableUbwc{false}; //!< If all textures are created with a mutable format even on drivers where that is costly, which disables UBWC compression on Adreno GPUs, as a workaround for games with graphical artifacts from UBWC at the cost of bandwidth
 
         Settings() = default;
 

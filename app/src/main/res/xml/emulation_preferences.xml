@@ -247,5 +247,11 @@
             android:summaryOn="@string/texture_overlap_eviction_enabled"
             app:key="enable_texture_overlap_eviction"
             app:title="@string/texture_overlap_eviction" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:summaryOff="@string/disable_ubwc_disabled"
+            android:summaryOn="@string/disable_ubwc_enabled"
+            app:key="disable_ubwc"
+            app:title="@string/disable_ubwc" />
     </PreferenceCategory>
 </androidx.preference.PreferenceScreen>

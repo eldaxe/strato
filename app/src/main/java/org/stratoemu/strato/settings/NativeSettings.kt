@@ -60,7 +60,10 @@ data class NativeSettings(
 
     // Presentation (resolution scale)
     var renderResolution : Int = 0,
-    var enableResolutionScaleV2 : Boolean = false
+    var enableResolutionScaleV2 : Boolean = false,
+
+    // Developer (UBWC)
+    var disableUbwc : Boolean = false
 ) {
     constructor(context : Context, pref : EmulationSettings) : this(
         pref.isDocked,
@@ -92,7 +95,8 @@ data class NativeSettings(
         pref.presentMode,
         pref.enableTextureOverlapEviction,
         pref.renderResolution,
-        pref.enableResolutionScaleV2
+        pref.enableResolutionScaleV2,
+        pref.disableUbwc
     )
 
     /**
