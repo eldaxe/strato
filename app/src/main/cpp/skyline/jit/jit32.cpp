@@ -6,6 +6,7 @@
 #include <common/signal.h>
 #include <common/trace.h>
 #include <kernel/svc.h>
+#include <kernel/types/KProcess.h>
 #include <kernel/types/KThread.h>
 #include "jit32.h"
 
