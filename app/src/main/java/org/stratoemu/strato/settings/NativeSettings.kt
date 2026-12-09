@@ -56,7 +56,10 @@ data class NativeSettings(
     var presentMode : Int = 0,
 
     // Developer
-    var enableTextureOverlapEviction : Boolean = true
+    var enableTextureOverlapEviction : Boolean = true,
+
+    // Presentation (resolution scale)
+    var renderResolution : Int = 0
 ) {
     constructor(context : Context, pref : EmulationSettings) : this(
         pref.isDocked,
@@ -86,7 +89,8 @@ data class NativeSettings(
         pref.logLevel,
         BuildConfig.BUILD_TYPE != "release" && pref.validationLayer,
         pref.presentMode,
-        pref.enableTextureOverlapEviction
+        pref.enableTextureOverlapEviction,
+        pref.renderResolution
     )
 
     /**

@@ -121,6 +121,13 @@
             app:key="present_mode"
             app:title="@string/present_mode"
             app:useSimpleSummaryProvider="true" />
+        <org.stratoemu.strato.preference.IntegerListPreference
+            android:defaultValue="0"
+            android:entries="@array/render_resolutions"
+            android:entryValues="@array/render_resolutions_val"
+            app:key="render_resolution"
+            app:title="@string/render_resolution"
+            app:useSimpleSummaryProvider="true" />
         <SeekBarPreference
             android:defaultValue="6"
             android:max="6"

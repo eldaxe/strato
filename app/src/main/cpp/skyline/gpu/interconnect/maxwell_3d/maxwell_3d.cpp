@@ -66,6 +66,22 @@ namespace skyline::gpu::interconnect::maxwell3d {
         return offset;
     }
 
+    /**
+     * @brief Scales a rectangle from guest render target coordinates into the coordinate space of a resolution scaled render target
+     */
+    static vk::Rect2D ScaleRect(const vk::Rect2D &rect, float scale) {
+        return vk::Rect2D{
+            .offset = {
+                .x = static_cast<i32>(rect.offset.x * scale),
+                .y = static_cast<i32>(rect.offset.y * scale),
+            },
+            .extent = {
+                .width = static_cast<u32>(rect.extent.width * scale),
+                .height = static_cast<u32>(rect.extent.height * scale),
+            },
+        };
+    }
+
     vk::Rect2D Maxwell3D::GetClearScissor() {
         const auto &clearSurfaceControl{clearEngineRegisters.clearSurfaceControl};
 
@@ -118,6 +134,12 @@ namespace skyline::gpu::interconnect::maxwell3d {
         const auto &surfaceClip{clearEngineRegisters.surfaceClip};
         vk::Rect2D scissor{{surfaceClip.horizontal.x, surfaceClip.vertical.y},
                            {surfaceClip.horizontal.width, surfaceClip.vertical.height}};
+
+        // The render area of a draw is derived from this scissor and the framebuffer extent follows the render area,
+        // both have to be in the scaled render target's coordinate space when the bound render target is resolution scaled
+        float renderTargetScale{activeState.GetRenderTargetScale()};
+        if (renderTargetScale != 1.0f)
+            scissor = ScaleRect(scissor, renderTargetScale);
 
         auto colorAttachments{activeState.GetColorAttachments()};
         auto depthStencilAttachment{activeState.GetDepthAttachment()};
@@ -220,6 +242,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
         // Always use surfaceClip for render area since it's more likely to match the renderArea of draws and avoid an RP break
         const auto &surfaceClip{clearEngineRegisters.surfaceClip};
         vk::Rect2D renderArea{{surfaceClip.horizontal.x, surfaceClip.vertical.y}, {surfaceClip.horizontal.width, surfaceClip.vertical.height}};
+        float renderScale{1.0f}; //!< The resolution scale of the colour render target being cleared, the render area and clear rects are converted with it below
 
         auto clearRects{util::MakeFilledArray<vk::ClearRect, 2>(vk::ClearRect{.rect = scissor, .baseArrayLayer = clearSurface.rtArrayIndex, .layerCount = 1})};
         boost::container::small_vector<vk::ClearAttachment, 2> clearAttachments;
@@ -230,6 +253,11 @@ namespace skyline::gpu::interconnect::maxwell3d {
         if (clearSurface.rEnable || clearSurface.gEnable || clearSurface.bEnable || clearSurface.aEnable) {
             if (auto view{activeState.GetColorRenderTargetForClear(ctx, clearSurface.mrtSelect)}) {
                 ctx.executor.AttachTexture(&*view);
+
+                // The render area is in guest coordinates, convert it into the scaled render target's coordinate space
+                renderScale = view->texture->resolutionScale;
+                if (renderScale != 1.0f)
+                    renderArea = ScaleRect(renderArea, renderScale);
 
                 bool partialClear{!(clearSurface.rEnable && clearSurface.gEnable && clearSurface.bEnable && clearSurface.aEnable)};
                 if (!(view->range.aspectMask & vk::ImageAspectFlagBits::eColor))
@@ -285,6 +313,10 @@ namespace skyline::gpu::interconnect::maxwell3d {
         }
 
         if (!clearAttachments.empty()) {
+            if (renderScale != 1.0f)
+                for (auto &clearRect : clearRects)
+                    clearRect.rect = ScaleRect(clearRect.rect, renderScale);
+
             std::array<TextureView *, 1> colorAttachments{colorView ? &*colorView : nullptr};
             ctx.executor.AddSubpass([clearAttachments, clearRects](vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<FenceCycle> &, GPU &, vk::RenderPass, u32) {
                 commandBuffer.clearAttachments(clearAttachments, span(clearRects).first(clearAttachments.size()));

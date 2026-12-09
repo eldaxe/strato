@@ -34,13 +34,20 @@ namespace skyline::gpu {
          */
         void EvictTexturesToLimit();
 
+        /**
+         * @brief Determines the scaled host dimensions for a render target under the render resolution setting
+         * @return The scaled dimensions, or empty dimensions if the texture should not be scaled
+         */
+        texture::Dimensions GetScaledDimensions(const GuestTexture &guestTexture, bool isRenderTarget);
+
       public:
         TextureManager(GPU &gpu);
 
         /**
          * @return A pre-existing or newly created Texture object which matches the specified criteria
+         * @param isRenderTarget If the texture is being fetched as a colour render target, only those are eligible for resolution scaling and only on the creation path, matched textures are always returned as-is
          * @note The texture manager **must** be locked prior to calling this
          */
-        std::shared_ptr<TextureView> FindOrCreate(const GuestTexture &guestTexture, ContextTag tag = {});
+        std::shared_ptr<TextureView> FindOrCreate(const GuestTexture &guestTexture, ContextTag tag = {}, bool isRenderTarget = false);
     };
 }

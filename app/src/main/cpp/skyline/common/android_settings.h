@@ -40,6 +40,7 @@ namespace skyline {
             forceTripleBuffering = ktSettings.GetBool("forceTripleBuffering");
             disableFrameThrottling = ktSettings.GetBool("disableFrameThrottling");
             presentMode = ktSettings.GetInt<u32>("presentMode");
+            renderResolution = ktSettings.GetInt<u32>("renderResolution");
             gpuDriver = ktSettings.GetString("gpuDriver");
             gpuDriverLibraryName = ktSettings.GetString("gpuDriverLibraryName");
             executorSlotCountScale = ktSettings.GetInt<u32>("executorSlotCountScale");

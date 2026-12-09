@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright © 2021 Skyline Team and Contributors (https://github.com/skyline-emu/)
 
+#include <cmath>
 #include <common/settings.h>
 #include <common/trace.h>
 #include <gpu.h>
@@ -9,7 +10,28 @@
 namespace skyline::gpu {
     TextureManager::TextureManager(GPU &gpu) : gpu(gpu) {}
 
-    std::shared_ptr<TextureView> TextureManager::FindOrCreate(const GuestTexture &guestTexture, ContextTag tag) {
+    texture::Dimensions TextureManager::GetScaledDimensions(const GuestTexture &guestTexture, bool isRenderTarget) {
+        if (!isRenderTarget)
+            return {};
+
+        u32 cap{*gpu.state.settings->renderResolution};
+        if (!cap || guestTexture.dimensions.height <= cap)
+            return {};
+
+        // Only single-level 2D colour surfaces are scaled, mipmapped/3D/depth surfaces always keep their native size
+        if (guestTexture.mipLevelCount != 1 || guestTexture.viewMipBase != 0 || guestTexture.GetImageType() != vk::ImageType::e2D ||
+            !(guestTexture.aspect & vk::ImageAspectFlagBits::eColor))
+            return {};
+
+        float scale{static_cast<float>(cap) / static_cast<float>(guestTexture.dimensions.height)};
+        return texture::Dimensions{
+            std::max(1U, static_cast<u32>(std::round(guestTexture.dimensions.width * scale))),
+            cap, // The height is the capped dimension itself, using it directly avoids floating point truncation shrinking it by a pixel
+            guestTexture.dimensions.depth,
+        };
+    }
+
+    std::shared_ptr<TextureView> TextureManager::FindOrCreate(const GuestTexture &guestTexture, ContextTag tag, bool isRenderTarget) {
         TRACE_EVENT("gpu", "TextureManager::FindOrCreate");
 
         auto guestMapping{guestTexture.mappings.front()};
@@ -156,8 +178,8 @@ namespace skyline::gpu {
                 textures.erase(std::remove_if(textures.begin(), textures.end(), [&overlap](const TextureMapping &mapping) { return mapping.texture == overlap; }), textures.end());
         }
 
-        // Create a texture as we cannot find one that matches
-        auto texture{std::make_shared<Texture>(gpu, guestTexture)};
+        // Create a texture as we cannot find one that matches, applying resolution scaling if this is an eligible render target
+        auto texture{std::make_shared<Texture>(gpu, guestTexture, GetScaledDimensions(guestTexture, isRenderTarget))};
         texture->SetupGuestMappings();
         texture->TransitionLayout(vk::ImageLayout::eGeneral);
         auto it{texture->guest->mappings.begin()};

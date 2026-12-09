@@ -410,6 +410,9 @@ namespace skyline::gpu {
 
         std::shared_ptr<memory::StagingBuffer> downloadStagingBuffer{};
 
+        std::optional<memory::Image> shadowBacking{}; //!< A guest-sized image that resolution scaled textures synchronize through, its contents are blitted to/from the scaled backing
+        vk::ImageLayout shadowLayout{vk::ImageLayout::eUndefined}; //!< The current layout of the shadow image
+
         u32 lastRenderPassIndex{}; //!< The index of the last render pass that used this texture
         texture::RenderPassUsage lastRenderPassUsage{texture::RenderPassUsage::None}; //!< The type of usage in the last render pass
         bool everUsedAsRt{}; //!< If this texture has ever been used as a rendertarget
@@ -442,6 +445,22 @@ namespace skyline::gpu {
         void CopyIntoStagingBuffer(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer);
 
         /**
+         * @brief Creates the guest-sized shadow image of a resolution scaled texture if it doesn't exist yet
+         */
+        void EnsureShadowBacking();
+
+        /**
+         * @brief Records commands for copying data from a staging buffer into the shadow image and blitting it down into the scaled backing
+         * @note The staging buffer holds the texture data at guest size, the size conversion happens in the blit
+         */
+        void CopyFromStagingBufferViaShadow(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer);
+
+        /**
+         * @brief Records commands for blitting the scaled backing up into the shadow image and copying it into a staging buffer at guest size
+         */
+        void CopyIntoStagingBufferViaShadow(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer);
+
+        /**
          * @brief Copies data from the supplied host buffer into the guest texture
          * @note The host buffer must be contain the entire image
          */
@@ -470,6 +489,7 @@ namespace skyline::gpu {
         std::shared_ptr<FenceCycle> cycle; //!< A fence cycle for when any host operation mutating the texture has completed, it must be waited on prior to any mutations to the backing
         std::optional<GuestTexture> guest;
         texture::Dimensions dimensions;
+        float resolutionScale{1.0f}; //!< The ratio of the host dimensions to the guest dimensions, only differs from 1 for render targets downscaled by the render resolution setting
         texture::Format format;
         vk::ImageLayout layout;
         vk::ImageTiling tiling;
@@ -493,9 +513,10 @@ namespace skyline::gpu {
 
         /**
          * @brief Creates a texture object wrapping the guest texture with a backing that can represent the guest texture data
+         * @param hostDimensions An optional override for the dimensions of the host backing, used for resolution scaled render targets. All guest-side layout accounting still uses the guest dimensions, synchronization with the guest goes through a guest-sized shadow image
          * @note The guest mappings will not be setup until SetupGuestMappings() is called
          */
-        Texture(GPU &gpu, GuestTexture guest);
+        Texture(GPU &gpu, GuestTexture guest, texture::Dimensions hostDimensions = {});
 
         ~Texture();
 
@@ -610,6 +631,13 @@ namespace skyline::gpu {
          */
         bool FrequentlyLocked() {
             return accumulatedCpuLockCounter >= FrequentlyLockedThreshold;
+        }
+
+        /**
+         * @return If the texture's backing is smaller than the guest texture due to the render resolution setting
+         */
+        bool IsResolutionScaled() {
+            return resolutionScale != 1.0f;
         }
 
         /**

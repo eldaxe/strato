@@ -107,7 +107,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
       public:
         ViewportState(dirty::Handle dirtyHandle, DirtyManager &manager, const EngineRegisters &engine, u32 index);
 
-        void Flush(InterconnectContext &ctx, StateUpdateBuilder &builder);
+        void Flush(InterconnectContext &ctx, StateUpdateBuilder &builder, float renderTargetScale);
     };
 
     class ScissorState : dirty::ManualDirty {
@@ -125,7 +125,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
       public:
         ScissorState(dirty::Handle dirtyHandle, DirtyManager &manager, const EngineRegisters &engine, u32 index);
 
-        void Flush(InterconnectContext &ctx, StateUpdateBuilder &builder);
+        void Flush(InterconnectContext &ctx, StateUpdateBuilder &builder, float renderTargetScale);
     };
 
     struct LineWidthState : dirty::ManualDirty {
@@ -236,6 +236,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
         dirty::ManualDirtyState<BlendConstantsState> blendConstants;
         dirty::ManualDirtyState<DepthBoundsState> depthBounds;
         dirty::ManualDirtyState<StencilValuesState> stencilValues;
+        float lastRenderTargetScale{1.0f}; //!< The render target scale that the viewport and scissor states were last flushed with
 
       public:
         struct EngineRegisters {
@@ -271,6 +272,11 @@ namespace skyline::gpu::interconnect::maxwell3d {
         span<TextureView *> GetColorAttachments();
 
         TextureView *GetDepthAttachment();
+
+        /**
+         * @return The resolution scale of the first bound colour render target, or 1 if there is none or it isn't scaled
+         */
+        float GetRenderTargetScale();
 
         std::shared_ptr<TextureView> GetColorRenderTargetForClear(InterconnectContext &ctx, size_t index);
 

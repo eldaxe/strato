@@ -243,8 +243,10 @@ namespace skyline::gpu {
     }
 
     std::shared_ptr<memory::StagingBuffer> Texture::SynchronizeHostImpl() {
-        if (guest->dimensions != dimensions)
+        if (guest->dimensions != dimensions && !IsResolutionScaled())
             throw exception("Guest and host dimensions being different is not supported currently");
+        // Resolution scaled textures are exempted above: all the CPU copies in this function operate at guest size into the
+        // staging buffer, CopyFromStagingBuffer converts the size via the shadow image when copying it into the backing
 
         auto pointer{mirror.data()};
 
@@ -403,6 +405,11 @@ namespace skyline::gpu {
     }
 
     void Texture::CopyFromStagingBuffer(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer) {
+        if (IsResolutionScaled()) {
+            CopyFromStagingBufferViaShadow(commandBuffer, stagingBuffer);
+            return;
+        }
+
         auto image{GetBacking()};
         if (layout == vk::ImageLayout::eUndefined)
             commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eHost, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
@@ -425,6 +432,11 @@ namespace skyline::gpu {
     }
 
     void Texture::CopyIntoStagingBuffer(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer) {
+        if (IsResolutionScaled()) {
+            CopyIntoStagingBufferViaShadow(commandBuffer, stagingBuffer);
+            return;
+        }
+
         auto image{GetBacking()};
         commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eBottomOfPipe, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
             .image = image,
@@ -443,6 +455,224 @@ namespace skyline::gpu {
 
         auto bufferImageCopies{GetBufferImageCopies()};
         commandBuffer.copyImageToBuffer(image, layout, stagingBuffer->vkBuffer, vk::ArrayProxy(static_cast<u32>(bufferImageCopies.size()), bufferImageCopies.data()));
+
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eHost, {}, {}, vk::BufferMemoryBarrier{
+            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .dstAccessMask = vk::AccessFlagBits::eHostRead,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .buffer = stagingBuffer->vkBuffer,
+            .offset = 0,
+            .size = stagingBuffer->size(),
+        }, {});
+    }
+
+    void Texture::EnsureShadowBacking() {
+        if (shadowBacking)
+            return;
+
+        // The shadow image mirrors the guest surface exactly, only its usage differs from the backing as it's purely a transfer intermediate
+        vk::ImageCreateInfo shadowCreateInfo{
+            .flags = {},
+            .imageType = guest->GetImageType(),
+            .format = *format,
+            .extent = guest->dimensions,
+            .mipLevels = levelCount,
+            .arrayLayers = layerCount,
+            .samples = vk::SampleCountFlagBits::e1,
+            .tiling = vk::ImageTiling::eOptimal,
+            .usage = vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst,
+            .sharingMode = vk::SharingMode::eExclusive,
+            .queueFamilyIndexCount = 1,
+            .pQueueFamilyIndices = &gpu.vkQueueFamilyIndex,
+            .initialLayout = vk::ImageLayout::eUndefined,
+        };
+        shadowBacking = gpu.memory.AllocateImage(shadowCreateInfo);
+        shadowLayout = vk::ImageLayout::eUndefined;
+    }
+
+    void Texture::CopyFromStagingBufferViaShadow(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer) {
+        EnsureShadowBacking();
+        auto shadowImage{shadowBacking->vkImage};
+        auto backingImage{GetBacking()};
+
+        vk::ImageSubresourceRange subresourceRange{
+            .aspectMask = format->vkAspect,
+            .levelCount = levelCount,
+            .layerCount = layerCount,
+        };
+
+        // Copy the guest-sized contents of the staging buffer into the shadow image, all buffer image copies are in guest terms
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = shadowImage,
+            .srcAccessMask = {},
+            .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .oldLayout = shadowLayout,
+            .newLayout = vk::ImageLayout::eTransferDstOptimal,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        shadowLayout = vk::ImageLayout::eTransferDstOptimal;
+
+        auto bufferImageCopies{GetBufferImageCopies()};
+        commandBuffer.copyBufferToImage(stagingBuffer->vkBuffer, shadowImage, shadowLayout, vk::ArrayProxy(static_cast<u32>(bufferImageCopies.size()), bufferImageCopies.data()));
+
+        // Transition the shadow into a blit source and the backing into a blit destination
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = shadowImage,
+            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .dstAccessMask = vk::AccessFlagBits::eTransferRead,
+            .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+            .newLayout = vk::ImageLayout::eTransferSrcOptimal,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        shadowLayout = vk::ImageLayout::eTransferSrcOptimal;
+
+        vk::ImageLayout previousLayout{layout};
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = backingImage,
+            .srcAccessMask = vk::AccessFlagBits::eMemoryWrite | vk::AccessFlagBits::eMemoryRead,
+            .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .oldLayout = previousLayout,
+            .newLayout = vk::ImageLayout::eTransferDstOptimal,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        layout = vk::ImageLayout::eTransferDstOptimal;
+
+        // Blit the shadow image down into the scaled backing, scaled textures are always single-level so one region covers the surface
+        commandBuffer.blitImage(shadowImage, shadowLayout, backingImage, layout, vk::ImageBlit{
+            .srcSubresource = {
+                .aspectMask = format->vkAspect,
+                .mipLevel = 0,
+                .baseArrayLayer = 0,
+                .layerCount = layerCount,
+            },
+            .srcOffsets = std::array<vk::Offset3D, 2>{
+                vk::Offset3D{0, 0, 0},
+                vk::Offset3D{static_cast<i32>(guest->dimensions.width), static_cast<i32>(guest->dimensions.height), 1},
+            },
+            .dstSubresource = {
+                .aspectMask = format->vkAspect,
+                .mipLevel = 0,
+                .baseArrayLayer = 0,
+                .layerCount = layerCount,
+            },
+            .dstOffsets = std::array<vk::Offset3D, 2>{
+                vk::Offset3D{0, 0, 0},
+                vk::Offset3D{static_cast<i32>(dimensions.width), static_cast<i32>(dimensions.height), 1},
+            },
+        }, vk::Filter::eLinear);
+
+        // Restore the backing to the layout it was tracked as, an undefined backing has been fully overwritten and is tracked as general instead
+        vk::ImageLayout restoreLayout{previousLayout == vk::ImageLayout::eUndefined ? vk::ImageLayout::eGeneral : previousLayout};
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eAllCommands, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = backingImage,
+            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .dstAccessMask = vk::AccessFlagBits::eMemoryWrite | vk::AccessFlagBits::eMemoryRead,
+            .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+            .newLayout = restoreLayout,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        layout = restoreLayout;
+    }
+
+    void Texture::CopyIntoStagingBufferViaShadow(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer) {
+        EnsureShadowBacking();
+        auto shadowImage{shadowBacking->vkImage};
+        auto backingImage{GetBacking()};
+
+        vk::ImageSubresourceRange subresourceRange{
+            .aspectMask = format->vkAspect,
+            .levelCount = levelCount,
+            .layerCount = layerCount,
+        };
+
+        // Transition the backing into a blit source and the shadow into a blit destination
+        vk::ImageLayout previousLayout{layout};
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = backingImage,
+            .srcAccessMask = vk::AccessFlagBits::eMemoryWrite | vk::AccessFlagBits::eMemoryRead,
+            .dstAccessMask = vk::AccessFlagBits::eTransferRead,
+            .oldLayout = previousLayout,
+            .newLayout = vk::ImageLayout::eTransferSrcOptimal,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        layout = vk::ImageLayout::eTransferSrcOptimal;
+
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = shadowImage,
+            .srcAccessMask = {},
+            .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .oldLayout = shadowLayout,
+            .newLayout = vk::ImageLayout::eTransferDstOptimal,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        shadowLayout = vk::ImageLayout::eTransferDstOptimal;
+
+        // Blit the scaled backing up into the guest-sized shadow image
+        commandBuffer.blitImage(backingImage, layout, shadowImage, shadowLayout, vk::ImageBlit{
+            .srcSubresource = {
+                .aspectMask = format->vkAspect,
+                .mipLevel = 0,
+                .baseArrayLayer = 0,
+                .layerCount = layerCount,
+            },
+            .srcOffsets = std::array<vk::Offset3D, 2>{
+                vk::Offset3D{0, 0, 0},
+                vk::Offset3D{static_cast<i32>(dimensions.width), static_cast<i32>(dimensions.height), 1},
+            },
+            .dstSubresource = {
+                .aspectMask = format->vkAspect,
+                .mipLevel = 0,
+                .baseArrayLayer = 0,
+                .layerCount = layerCount,
+            },
+            .dstOffsets = std::array<vk::Offset3D, 2>{
+                vk::Offset3D{0, 0, 0},
+                vk::Offset3D{static_cast<i32>(guest->dimensions.width), static_cast<i32>(guest->dimensions.height), 1},
+            },
+        }, vk::Filter::eLinear);
+
+        // Copy the shadow image into the staging buffer, all buffer image copies are in guest terms
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = shadowImage,
+            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+            .dstAccessMask = vk::AccessFlagBits::eTransferRead,
+            .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+            .newLayout = vk::ImageLayout::eTransferSrcOptimal,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        shadowLayout = vk::ImageLayout::eTransferSrcOptimal;
+
+        auto bufferImageCopies{GetBufferImageCopies()};
+        commandBuffer.copyImageToBuffer(shadowImage, shadowLayout, stagingBuffer->vkBuffer, vk::ArrayProxy(static_cast<u32>(bufferImageCopies.size()), bufferImageCopies.data()));
+
+        // Restore the backing to the layout it was tracked as prior to the blit
+        vk::ImageLayout restoreLayout{previousLayout == vk::ImageLayout::eUndefined ? vk::ImageLayout::eGeneral : previousLayout};
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eAllCommands, {}, {}, {}, vk::ImageMemoryBarrier{
+            .image = backingImage,
+            .srcAccessMask = vk::AccessFlagBits::eTransferRead,
+            .dstAccessMask = vk::AccessFlagBits::eMemoryWrite | vk::AccessFlagBits::eMemoryRead,
+            .oldLayout = vk::ImageLayout::eTransferSrcOptimal,
+            .newLayout = restoreLayout,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .subresourceRange = subresourceRange,
+        });
+        layout = restoreLayout;
 
         commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eHost, {}, {}, vk::BufferMemoryBarrier{
             .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
@@ -574,16 +804,19 @@ namespace skyline::gpu {
         return surfaceSize;
     }
 
-    Texture::Texture(GPU &pGpu, GuestTexture pGuest)
+    Texture::Texture(GPU &pGpu, GuestTexture pGuest, texture::Dimensions hostDimensions)
         : gpu(pGpu),
           guest(std::move(pGuest)),
-          dimensions(guest->dimensions),
+          dimensions(hostDimensions ? hostDimensions : guest->dimensions),
+          resolutionScale(dimensions.height == guest->dimensions.height ? 1.0f : static_cast<float>(dimensions.height) / static_cast<float>(guest->dimensions.height)),
           format(ConvertHostCompatibleFormat(guest->format, gpu.traits)),
           layout(vk::ImageLayout::eUndefined),
           tiling(vk::ImageTiling::eOptimal), // Force Optimal due to not adhering to host subresource layout during Linear synchronization
           layerCount(guest->layerCount),
-          deswizzledLayerStride(static_cast<u32>(guest->format->GetSize(dimensions))),
-          layerStride(format == guest->format ? deswizzledLayerStride : static_cast<u32>(format->GetSize(dimensions))),
+          // All layout accounting below is in terms of the guest surface, even for resolution scaled textures whose backing is smaller,
+          // as the CPU synchronization paths operate on guest-sized data and the shadow image handles the size conversion on the GPU
+          deswizzledLayerStride(static_cast<u32>(guest->format->GetSize(guest->dimensions))),
+          layerStride(format == guest->format ? deswizzledLayerStride : static_cast<u32>(format->GetSize(guest->dimensions))),
           levelCount(guest->mipLevelCount),
           mipLayouts(
               texture::GetBlockLinearMipLayout(
@@ -599,6 +832,17 @@ namespace skyline::gpu {
           sampleCount(vk::SampleCountFlagBits::e1),
           flags(gpu.traits.quirks.vkImageMutableFormatCostly ? vk::ImageCreateFlags{} : vk::ImageCreateFlagBits::eMutableFormat),
           usage(vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled) {
+        if (IsResolutionScaled()) {
+            // Synchronization of a scaled texture blits between the guest-sized shadow image and the scaled backing with linear
+            // filtering, if the host format doesn't support that then fall back to an unscaled backing for this texture
+            auto formatProperties{gpu.vkPhysicalDevice.getFormatProperties(*format)};
+            constexpr vk::FormatFeatureFlags RequiredShadowFeatures{vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst | vk::FormatFeatureFlagBits::eSampledImageFilterLinear};
+            if ((formatProperties.optimalTilingFeatures & RequiredShadowFeatures) != RequiredShadowFeatures) {
+                dimensions = guest->dimensions;
+                resolutionScale = 1.0f;
+            }
+        }
+
         if ((format->vkAspect & vk::ImageAspectFlagBits::eColor) && !format->IsCompressed())
             usage |= vk::ImageUsageFlagBits::eColorAttachment;
         if (format->vkAspect & (vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil))

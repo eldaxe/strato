@@ -284,24 +284,36 @@ namespace skyline::gpu::interconnect::maxwell3d {
         return vkViewport;
     }
 
-    void ViewportState::Flush(InterconnectContext &ctx, StateUpdateBuilder &builder) {
+    void ViewportState::Flush(InterconnectContext &ctx, StateUpdateBuilder &builder, float renderTargetScale) {
         if (index != 0 && !ctx.gpu.traits.supportsMultipleViewports)
             return;
 
+        vk::Viewport vkViewport{};
         if (!engine->viewportScaleOffsetEnable) {
-            builder.SetViewport(index, vk::Viewport{
+            vkViewport = vk::Viewport{
                 .x = static_cast<float>(engine->surfaceClip.horizontal.x),
                 .y = static_cast<float>(engine->surfaceClip.vertical.y),
                 .width = engine->surfaceClip.horizontal.width ? static_cast<float>(engine->surfaceClip.horizontal.width) : 1.0f,
                 .height = engine->surfaceClip.vertical.height ? static_cast<float>(engine->surfaceClip.vertical.height) : 1.0f,
                 .minDepth = 0.0f,
                 .maxDepth = 1.0f,
-            });
+            };
         } else if (engine->viewport.scaleX == 0.0f || engine->viewport.scaleY == 0.0f) {
-            builder.SetViewport(index, ConvertViewport(engine->viewport0, engine->viewportClip0, engine->windowOrigin, engine->viewportScaleOffsetEnable));
+            vkViewport = ConvertViewport(engine->viewport0, engine->viewportClip0, engine->windowOrigin, engine->viewportScaleOffsetEnable);
         } else {
-            builder.SetViewport(index, ConvertViewport(engine->viewport, engine->viewportClip, engine->windowOrigin, engine->viewportScaleOffsetEnable));
+            vkViewport = ConvertViewport(engine->viewport, engine->viewportClip, engine->windowOrigin, engine->viewportScaleOffsetEnable);
         }
+
+        if (renderTargetScale != 1.0f) {
+            // The viewport is in guest render target coordinates, scale it into the scaled render target's coordinate space
+            // A negative height from a flipped viewport stays negative, the scale is a pure linear transform of the space
+            vkViewport.x *= renderTargetScale;
+            vkViewport.y *= renderTargetScale;
+            vkViewport.width *= renderTargetScale;
+            vkViewport.height *= renderTargetScale;
+        }
+
+        builder.SetViewport(index, vkViewport);
     }
 
     /* Scissor */
@@ -311,7 +323,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
 
     ScissorState::ScissorState(dirty::Handle dirtyHandle, DirtyManager &manager, const EngineRegisters &engine, u32 index) : engine{manager, dirtyHandle, engine}, index{index} {}
 
-    void ScissorState::Flush(InterconnectContext &ctx, StateUpdateBuilder &builder) {
+    void ScissorState::Flush(InterconnectContext &ctx, StateUpdateBuilder &builder, float renderTargetScale) {
         if (index != 0 && !ctx.gpu.traits.supportsMultipleViewports)
             return;
 
@@ -320,7 +332,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
                 const auto &vertical{engine->scissor.vertical};
                 const auto &horizontal{engine->scissor.horizontal};
 
-                return vk::Rect2D{
+                vk::Rect2D scissor{
                     .offset = {
                         .y = vertical.yMin,
                         .x = horizontal.xMin
@@ -330,6 +342,18 @@ namespace skyline::gpu::interconnect::maxwell3d {
                         .width = static_cast<uint32_t>(horizontal.xMax - horizontal.xMin)
                     }
                 };
+
+                if (renderTargetScale != 1.0f) {
+                    // The scissor is in guest render target coordinates, scale it into the scaled render target's coordinate space
+                    scissor.offset.x = static_cast<i32>(scissor.offset.x * renderTargetScale);
+                    scissor.offset.y = static_cast<i32>(scissor.offset.y * renderTargetScale);
+                    if (scissor.extent.width)
+                        scissor.extent.width = std::max(1U, static_cast<u32>(scissor.extent.width * renderTargetScale));
+                    if (scissor.extent.height)
+                        scissor.extent.height = std::max(1U, static_cast<u32>(scissor.extent.height * renderTargetScale));
+                }
+
+                return scissor;
             } else {
                 return vk::Rect2D{
                     .extent.height = std::numeric_limits<i32>::max(),
@@ -445,12 +469,23 @@ namespace skyline::gpu::interconnect::maxwell3d {
         auto updateFuncBuffer{[&](auto &stateElem, auto &&... args) { stateElem.Update(ctx, builder, srcStageMask, dstStageMask, args...); }};
 
         pipeline.Update(ctx, textures, constantBuffers, builder);
+
+        // Viewport and scissor state is recorded in guest render target coordinates, when the bound render target's
+        // resolution scale changes they need to be re-recorded in the scaled coordinate space even if the guest
+        // itself didn't change them, so mark them dirty on any scale change
+        float renderTargetScale{GetRenderTargetScale()};
+        if (renderTargetScale != lastRenderTargetScale) {
+            lastRenderTargetScale = renderTargetScale;
+            ranges::for_each(viewports, [](auto &state) { state.MarkDirty(false); });
+            ranges::for_each(scissors, [](auto &state) { state.MarkDirty(false); });
+        }
+
         ranges::for_each(vertexBuffers, updateFuncBuffer);
         if (indexed)
             updateFuncBuffer(indexBuffer, directState.inputAssembly.NeedsQuadConversion(), estimateIndexBufferSize, drawFirstIndex, drawElementCount);
         ranges::for_each(transformFeedbackBuffers, updateFuncBuffer);
-        ranges::for_each(viewports, updateFunc);
-        ranges::for_each(scissors, updateFunc);
+        ranges::for_each(viewports, [&](auto &state) { state.Update(ctx, builder, renderTargetScale); });
+        ranges::for_each(scissors, [&](auto &state) { state.Update(ctx, builder, renderTargetScale); });
         updateFunc(lineWidth);
         updateFunc(depthBias);
         updateFunc(blendConstants);
@@ -468,6 +503,13 @@ namespace skyline::gpu::interconnect::maxwell3d {
 
     TextureView *ActiveState::GetDepthAttachment() {
         return pipeline.Get().depthAttachment;
+    }
+
+    float ActiveState::GetRenderTargetScale() {
+        for (auto *attachment : GetColorAttachments())
+            if (attachment)
+                return attachment->texture->resolutionScale;
+        return 1.0f;
     }
 
     std::shared_ptr<TextureView> ActiveState::GetColorRenderTargetForClear(InterconnectContext &ctx, size_t index) {

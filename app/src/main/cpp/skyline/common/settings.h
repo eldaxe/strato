@@ -78,6 +78,7 @@ namespace skyline {
         Setting<bool> forceTripleBuffering{true}; //!< If the presentation engine should always triple buffer even if the swapchain supports double buffering
         Setting<bool> disableFrameThrottling{false}; //!< Allow the guest to submit frames without any blocking calls
         Setting<u32> presentMode{0}; //!< The Vulkan present mode to request (0: Auto, follows frame throttling, 1: FIFO, 2: FIFO Relaxed, 3: Mailbox, 4: Immediate)
+        Setting<u32> renderResolution{0}; //!< The maximum render target height in pixels for the experimental resolution scale, 0 for native (no scaling)
         Setting<bool> disableShaderCache{false};  //!< Prevents cached shaders from being loaded and disables caching of new shaders
 
         // GPU
