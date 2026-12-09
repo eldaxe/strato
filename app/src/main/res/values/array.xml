@@ -95,4 +95,18 @@
         <item>0</item>
         <item>8</item>
     </integer-array>
+    <string-array name="present_modes">
+        <item>Auto</item>
+        <item>FIFO (VSync)</item>
+        <item>FIFO Relaxed</item>
+        <item>Mailbox</item>
+        <item>Immediate</item>
+    </string-array>
+    <integer-array name="present_modes_val">
+        <item>0</item> <!-- Auto -->
+        <item>1</item> <!-- FIFO -->
+        <item>2</item> <!-- FIFO Relaxed -->
+        <item>3</item> <!-- Mailbox -->
+        <item>4</item> <!-- Immediate -->
+    </integer-array>
 </resources>

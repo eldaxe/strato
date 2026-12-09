@@ -114,6 +114,13 @@
             android:summaryOn="@string/disable_frame_throttling_enabled"
             app:key="disable_frame_throttling"
             app:title="@string/disable_frame_throttling" />
+        <org.stratoemu.strato.preference.IntegerListPreference
+            android:defaultValue="0"
+            android:entries="@array/present_modes"
+            android:entryValues="@array/present_modes_val"
+            app:key="present_mode"
+            app:title="@string/present_mode"
+            app:useSimpleSummaryProvider="true" />
         <SeekBarPreference
             android:defaultValue="6"
             android:max="6"

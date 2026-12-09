@@ -308,10 +308,31 @@ namespace skyline::gpu {
         if ((capabilities.supportedUsageFlags & presentUsage) != presentUsage)
             throw exception("Swapchain doesn't support image usage '{}': {}", vk::to_string(presentUsage), vk::to_string(capabilities.supportedUsageFlags));
 
-        auto requestedMode{*state.settings->disableFrameThrottling ? vk::PresentModeKHR::eMailbox : vk::PresentModeKHR::eFifo};
+        vk::PresentModeKHR requestedMode{};
+        switch (*state.settings->presentMode) {
+            case 1:
+                requestedMode = vk::PresentModeKHR::eFifo;
+                break;
+            case 2:
+                requestedMode = vk::PresentModeKHR::eFifoRelaxed;
+                break;
+            case 3:
+                requestedMode = vk::PresentModeKHR::eMailbox;
+                break;
+            case 4:
+                requestedMode = vk::PresentModeKHR::eImmediate;
+                break;
+            default:
+                // Auto: preserve the historical behaviour of coupling the present mode to frame throttling
+                requestedMode = *state.settings->disableFrameThrottling ? vk::PresentModeKHR::eMailbox : vk::PresentModeKHR::eFifo;
+                break;
+        }
         auto modes{gpu.vkPhysicalDevice.getSurfacePresentModesKHR(**vkSurface)};
-        if (std::find(modes.begin(), modes.end(), requestedMode) == modes.end())
-            throw exception("Swapchain doesn't support present mode: {}", vk::to_string(requestedMode));
+        if (std::find(modes.begin(), modes.end(), requestedMode) == modes.end()) {
+            // FIFO support is mandatory in Vulkan, fall back to it rather than failing swapchain creation
+            LOGW("Surface doesn't support present mode '{}', falling back to FIFO", vk::to_string(requestedMode));
+            requestedMode = vk::PresentModeKHR::eFifo;
+        }
 
         vkSwapchain.emplace(gpu.vkDevice, vk::SwapchainCreateInfoKHR{
             .surface = **vkSurface,
