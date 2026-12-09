@@ -491,6 +491,58 @@ namespace skyline::gpu {
         shadowLayout = vk::ImageLayout::eUndefined;
     }
 
+    /**
+     * @brief Returns the aspects of a resolution scaled texture that the shadow blits must cover, one entry per blit call
+     * @note Depth and stencil must be blitted in separate calls from each other, colour stands alone
+     */
+    static std::vector<vk::ImageAspectFlagBits> GetShadowBlitAspects(vk::ImageAspectFlags aspects) {
+        if (aspects & vk::ImageAspectFlagBits::eColor)
+            return {vk::ImageAspectFlagBits::eColor};
+
+        std::vector<vk::ImageAspectFlagBits> result;
+        if (aspects & vk::ImageAspectFlagBits::eDepth)
+            result.push_back(vk::ImageAspectFlagBits::eDepth);
+        if (aspects & vk::ImageAspectFlagBits::eStencil)
+            result.push_back(vk::ImageAspectFlagBits::eStencil);
+        return result;
+    }
+
+    /**
+     * @brief Builds the blit regions for converting between the guest-sized shadow image and the scaled backing of a resolution scaled texture
+     * @param srcDimensions The level 0 dimensions of the source image, guest dimensions when the source is the shadow and host dimensions when it is the backing
+     * @param dstDimensions The level 0 dimensions of the destination image
+     * @note One region is emitted per mip level, each level's extents are the level 0 extents halved per level with a floor of 1, exactly as Vulkan derives mip extents
+     */
+    static std::vector<vk::ImageBlit> GetShadowBlitRegions(const texture::Dimensions &srcDimensions, const texture::Dimensions &dstDimensions, vk::ImageAspectFlagBits aspect, u32 levelCount, u32 layerCount, bool is3D) {
+        std::vector<vk::ImageBlit> regions;
+        regions.reserve(levelCount);
+        for (u32 level{}; level < levelCount; level++) {
+            regions.push_back(vk::ImageBlit{
+                .srcSubresource = {
+                    .aspectMask = aspect,
+                    .mipLevel = level,
+                    .baseArrayLayer = 0,
+                    .layerCount = layerCount,
+                },
+                .srcOffsets = std::array<vk::Offset3D, 2>{
+                    vk::Offset3D{0, 0, 0},
+                    vk::Offset3D{static_cast<i32>(std::max(1U, srcDimensions.width >> level)), static_cast<i32>(std::max(1U, srcDimensions.height >> level)), static_cast<i32>(is3D ? std::max(1U, srcDimensions.depth >> level) : 1U)},
+                },
+                .dstSubresource = {
+                    .aspectMask = aspect,
+                    .mipLevel = level,
+                    .baseArrayLayer = 0,
+                    .layerCount = layerCount,
+                },
+                .dstOffsets = std::array<vk::Offset3D, 2>{
+                    vk::Offset3D{0, 0, 0},
+                    vk::Offset3D{static_cast<i32>(std::max(1U, dstDimensions.width >> level)), static_cast<i32>(std::max(1U, dstDimensions.height >> level)), static_cast<i32>(is3D ? std::max(1U, dstDimensions.depth >> level) : 1U)},
+                },
+            });
+        }
+        return regions;
+    }
+
     void Texture::CopyFromStagingBufferViaShadow(const vk::raii::CommandBuffer &commandBuffer, const std::shared_ptr<memory::StagingBuffer> &stagingBuffer) {
         EnsureShadowBacking();
         auto shadowImage{shadowBacking->vkImage};
@@ -544,29 +596,12 @@ namespace skyline::gpu {
         });
         layout = vk::ImageLayout::eTransferDstOptimal;
 
-        // Blit the shadow image down into the scaled backing, scaled textures are always single-level so one region covers the surface
-        commandBuffer.blitImage(shadowImage, shadowLayout, backingImage, layout, vk::ImageBlit{
-            .srcSubresource = {
-                .aspectMask = format->vkAspect,
-                .mipLevel = 0,
-                .baseArrayLayer = 0,
-                .layerCount = layerCount,
-            },
-            .srcOffsets = std::array<vk::Offset3D, 2>{
-                vk::Offset3D{0, 0, 0},
-                vk::Offset3D{static_cast<i32>(guest->dimensions.width), static_cast<i32>(guest->dimensions.height), 1},
-            },
-            .dstSubresource = {
-                .aspectMask = format->vkAspect,
-                .mipLevel = 0,
-                .baseArrayLayer = 0,
-                .layerCount = layerCount,
-            },
-            .dstOffsets = std::array<vk::Offset3D, 2>{
-                vk::Offset3D{0, 0, 0},
-                vk::Offset3D{static_cast<i32>(dimensions.width), static_cast<i32>(dimensions.height), 1},
-            },
-        }, vk::Filter::eLinear);
+        // Blit the shadow image down into the scaled backing, one call per aspect and one region per mip level within it
+        // Colour is blitted with linear filtering, depth/stencil only support nearest filtering in blits
+        for (auto aspect : GetShadowBlitAspects(format->vkAspect)) {
+            auto regions{GetShadowBlitRegions(guest->dimensions, dimensions, aspect, levelCount, layerCount, guest->GetImageType() == vk::ImageType::e3D)};
+            commandBuffer.blitImage(shadowImage, shadowLayout, backingImage, layout, regions, aspect == vk::ImageAspectFlagBits::eColor ? vk::Filter::eLinear : vk::Filter::eNearest);
+        }
 
         // Restore the backing to the layout it was tracked as, an undefined backing has been fully overwritten and is tracked as general instead
         vk::ImageLayout restoreLayout{previousLayout == vk::ImageLayout::eUndefined ? vk::ImageLayout::eGeneral : previousLayout};
@@ -620,29 +655,11 @@ namespace skyline::gpu {
         });
         shadowLayout = vk::ImageLayout::eTransferDstOptimal;
 
-        // Blit the scaled backing up into the guest-sized shadow image
-        commandBuffer.blitImage(backingImage, layout, shadowImage, shadowLayout, vk::ImageBlit{
-            .srcSubresource = {
-                .aspectMask = format->vkAspect,
-                .mipLevel = 0,
-                .baseArrayLayer = 0,
-                .layerCount = layerCount,
-            },
-            .srcOffsets = std::array<vk::Offset3D, 2>{
-                vk::Offset3D{0, 0, 0},
-                vk::Offset3D{static_cast<i32>(dimensions.width), static_cast<i32>(dimensions.height), 1},
-            },
-            .dstSubresource = {
-                .aspectMask = format->vkAspect,
-                .mipLevel = 0,
-                .baseArrayLayer = 0,
-                .layerCount = layerCount,
-            },
-            .dstOffsets = std::array<vk::Offset3D, 2>{
-                vk::Offset3D{0, 0, 0},
-                vk::Offset3D{static_cast<i32>(guest->dimensions.width), static_cast<i32>(guest->dimensions.height), 1},
-            },
-        }, vk::Filter::eLinear);
+        // Blit the scaled backing up into the guest-sized shadow image, one call per aspect and one region per mip level within it
+        for (auto aspect : GetShadowBlitAspects(format->vkAspect)) {
+            auto regions{GetShadowBlitRegions(dimensions, guest->dimensions, aspect, levelCount, layerCount, guest->GetImageType() == vk::ImageType::e3D)};
+            commandBuffer.blitImage(backingImage, layout, shadowImage, shadowLayout, regions, aspect == vk::ImageAspectFlagBits::eColor ? vk::Filter::eLinear : vk::Filter::eNearest);
+        }
 
         // Copy the shadow image into the staging buffer, all buffer image copies are in guest terms
         commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, vk::ImageMemoryBarrier{
@@ -833,11 +850,14 @@ namespace skyline::gpu {
           flags(gpu.traits.quirks.vkImageMutableFormatCostly ? vk::ImageCreateFlags{} : vk::ImageCreateFlagBits::eMutableFormat),
           usage(vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled) {
         if (IsResolutionScaled()) {
-            // Synchronization of a scaled texture blits between the guest-sized shadow image and the scaled backing with linear
-            // filtering, if the host format doesn't support that then fall back to an unscaled backing for this texture
+            // Synchronization of a scaled texture blits between the guest-sized shadow image and the scaled backing, if the host
+            // format doesn't support that then fall back to an unscaled backing for this texture. Colour surfaces are blitted with
+            // linear filtering while depth/stencil surfaces are blitted with nearest, so only colour requires the linear feature
             auto formatProperties{gpu.vkPhysicalDevice.getFormatProperties(*format)};
-            constexpr vk::FormatFeatureFlags RequiredShadowFeatures{vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst | vk::FormatFeatureFlagBits::eSampledImageFilterLinear};
-            if ((formatProperties.optimalTilingFeatures & RequiredShadowFeatures) != RequiredShadowFeatures) {
+            vk::FormatFeatureFlags requiredShadowFeatures{vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst};
+            if (format->vkAspect & vk::ImageAspectFlagBits::eColor)
+                requiredShadowFeatures |= vk::FormatFeatureFlagBits::eSampledImageFilterLinear;
+            if ((formatProperties.optimalTilingFeatures & requiredShadowFeatures) != requiredShadowFeatures) {
                 dimensions = guest->dimensions;
                 resolutionScale = 1.0f;
             }

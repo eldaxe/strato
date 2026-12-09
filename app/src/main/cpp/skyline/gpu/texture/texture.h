@@ -489,7 +489,7 @@ namespace skyline::gpu {
         std::shared_ptr<FenceCycle> cycle; //!< A fence cycle for when any host operation mutating the texture has completed, it must be waited on prior to any mutations to the backing
         std::optional<GuestTexture> guest;
         texture::Dimensions dimensions;
-        float resolutionScale{1.0f}; //!< The ratio of the host dimensions to the guest dimensions, only differs from 1 for render targets downscaled by the render resolution setting
+        float resolutionScale{1.0f}; //!< The ratio of the host dimensions to the guest dimensions, only differs from 1 for surfaces downscaled by the render resolution setting
         texture::Format format;
         vk::ImageLayout layout;
         vk::ImageTiling tiling;

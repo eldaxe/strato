@@ -35,19 +35,21 @@ namespace skyline::gpu {
         void EvictTexturesToLimit();
 
         /**
-         * @brief Determines the scaled host dimensions for a render target under the render resolution setting
+         * @brief Determines the scaled host dimensions for a surface under the render resolution setting
          * @return The scaled dimensions, or empty dimensions if the texture should not be scaled
+         * @note With resolution scale V1 only single-level 2D colour render targets are eligible, V2 additionally covers depth render targets, sampled textures, mipmapped surfaces and 3D textures
          */
-        texture::Dimensions GetScaledDimensions(const GuestTexture &guestTexture, bool isRenderTarget);
+        texture::Dimensions GetScaledDimensions(const GuestTexture &guestTexture, bool isRenderTarget, bool isSampledTexture);
 
       public:
         TextureManager(GPU &gpu);
 
         /**
          * @return A pre-existing or newly created Texture object which matches the specified criteria
-         * @param isRenderTarget If the texture is being fetched as a colour render target, only those are eligible for resolution scaling and only on the creation path, matched textures are always returned as-is
+         * @param isRenderTarget If the texture is being fetched as a render target, render targets are eligible for resolution scaling and only on the creation path, matched textures are always returned as-is
+         * @param isSampledTexture If the texture is being fetched for sampling, sampled textures are only eligible for resolution scaling with V2 enabled
          * @note The texture manager **must** be locked prior to calling this
          */
-        std::shared_ptr<TextureView> FindOrCreate(const GuestTexture &guestTexture, ContextTag tag = {}, bool isRenderTarget = false);
+        std::shared_ptr<TextureView> FindOrCreate(const GuestTexture &guestTexture, ContextTag tag = {}, bool isRenderTarget = false, bool isSampledTexture = false);
     };
 }

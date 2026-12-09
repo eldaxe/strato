@@ -41,6 +41,7 @@ namespace skyline {
             disableFrameThrottling = ktSettings.GetBool("disableFrameThrottling");
             presentMode = ktSettings.GetInt<u32>("presentMode");
             renderResolution = ktSettings.GetInt<u32>("renderResolution");
+            enableResolutionScaleV2 = ktSettings.GetBool("enableResolutionScaleV2");
             gpuDriver = ktSettings.GetString("gpuDriver");
             gpuDriverLibraryName = ktSettings.GetString("gpuDriverLibraryName");
             executorSlotCountScale = ktSettings.GetInt<u32>("executorSlotCountScale");

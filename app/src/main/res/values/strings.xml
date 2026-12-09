@@ -130,6 +130,9 @@
     <string name="disable_frame_throttling">Disable Frame Throttling</string>
     <string name="present_mode">Present Mode</string>
     <string name="render_resolution">Render Resolution</string>
+    <string name="resolution_scale_v2">Resolution Scale V2</string>
+    <string name="resolution_scale_v2_enabled">Resolution scaling also covers depth surfaces, sampled textures, mipmapped surfaces and 3D textures (Experimental, may cause graphical issues or crashes in some games)</string>
+    <string name="resolution_scale_v2_disabled">Resolution scaling only covers single-level 2D colour render targets</string>
     <string name="disable_frame_throttling_enabled">Game is allowed to submit frames as fast as possible (Only for benchmarking)\n\n<b>Note:</b> An alternative method is utilized to measure the FPS with this enabled, the figures must not be compared to throttled FPS figures</string>
     <string name="disable_frame_throttling_disabled">Only allow the game to submit frames at the display refresh rate</string>
     <string name="executor_slot_count_scale">Executor Slot Count Scale</string>

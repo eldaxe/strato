@@ -128,6 +128,12 @@
             app:key="render_resolution"
             app:title="@string/render_resolution"
             app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:summaryOff="@string/resolution_scale_v2_disabled"
+            android:summaryOn="@string/resolution_scale_v2_enabled"
+            app:key="enable_resolution_scale_v2"
+            app:title="@string/resolution_scale_v2" />
         <SeekBarPreference
             android:defaultValue="6"
             android:max="6"

@@ -10,28 +10,36 @@
 namespace skyline::gpu {
     TextureManager::TextureManager(GPU &gpu) : gpu(gpu) {}
 
-    texture::Dimensions TextureManager::GetScaledDimensions(const GuestTexture &guestTexture, bool isRenderTarget) {
-        if (!isRenderTarget)
-            return {};
-
+    texture::Dimensions TextureManager::GetScaledDimensions(const GuestTexture &guestTexture, bool isRenderTarget, bool isSampledTexture) {
         u32 cap{*gpu.state.settings->renderResolution};
         if (!cap || guestTexture.dimensions.height <= cap)
             return {};
 
-        // Only single-level 2D colour surfaces are scaled, mipmapped/3D/depth surfaces always keep their native size
-        if (guestTexture.mipLevelCount != 1 || guestTexture.viewMipBase != 0 || guestTexture.GetImageType() != vk::ImageType::e2D ||
-            !(guestTexture.aspect & vk::ImageAspectFlagBits::eColor))
-            return {};
+        bool v2{*gpu.state.settings->enableResolutionScaleV2};
+        if (!v2) {
+            // V1: only single-level 2D colour render targets are scaled, mipmapped/3D/depth/sampled surfaces always keep their native size
+            if (!isRenderTarget || guestTexture.mipLevelCount != 1 || guestTexture.viewMipBase != 0 || guestTexture.GetImageType() != vk::ImageType::e2D ||
+                !(guestTexture.aspect & vk::ImageAspectFlagBits::eColor))
+                return {};
+        } else {
+            // V2: render targets and sampled textures are eligible, including depth surfaces, mipmapped surfaces and 3D textures
+            // Surfaces with a mip view base are still excluded as their levels cannot be blitted through the shadow image reliably, as are surfaces with aspects other than colour/depth/stencil
+            if ((!isRenderTarget && !isSampledTexture) || guestTexture.viewMipBase != 0 ||
+                (guestTexture.GetImageType() != vk::ImageType::e2D && guestTexture.GetImageType() != vk::ImageType::e3D) ||
+                (guestTexture.aspect & ~(vk::ImageAspectFlagBits::eColor | vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil)) ||
+                !(guestTexture.aspect & (vk::ImageAspectFlagBits::eColor | vk::ImageAspectFlagBits::eDepth)))
+                return {};
+        }
 
         float scale{static_cast<float>(cap) / static_cast<float>(guestTexture.dimensions.height)};
         return texture::Dimensions{
             std::max(1U, static_cast<u32>(std::round(guestTexture.dimensions.width * scale))),
             cap, // The height is the capped dimension itself, using it directly avoids floating point truncation shrinking it by a pixel
-            guestTexture.dimensions.depth,
+            std::max(1U, static_cast<u32>(std::round(guestTexture.dimensions.depth * scale))),
         };
     }
 
-    std::shared_ptr<TextureView> TextureManager::FindOrCreate(const GuestTexture &guestTexture, ContextTag tag, bool isRenderTarget) {
+    std::shared_ptr<TextureView> TextureManager::FindOrCreate(const GuestTexture &guestTexture, ContextTag tag, bool isRenderTarget, bool isSampledTexture) {
         TRACE_EVENT("gpu", "TextureManager::FindOrCreate");
 
         auto guestMapping{guestTexture.mappings.front()};
@@ -179,7 +187,7 @@ namespace skyline::gpu {
         }
 
         // Create a texture as we cannot find one that matches, applying resolution scaling if this is an eligible render target
-        auto texture{std::make_shared<Texture>(gpu, guestTexture, GetScaledDimensions(guestTexture, isRenderTarget))};
+        auto texture{std::make_shared<Texture>(gpu, guestTexture, GetScaledDimensions(guestTexture, isRenderTarget, isSampledTexture))};
         texture->SetupGuestMappings();
         texture->TransitionLayout(vk::ImageLayout::eGeneral);
         auto it{texture->guest->mappings.begin()};

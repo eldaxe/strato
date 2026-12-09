@@ -49,6 +49,7 @@ class EmulationSettings private constructor(context : Context, prefName : String
     var disableFrameThrottling by sharedPreferences(context, false, prefName = prefName)
     var presentMode by sharedPreferences(context, 0, prefName = prefName)
     var renderResolution by sharedPreferences(context, 0, prefName = prefName)
+    var enableResolutionScaleV2 by sharedPreferences(context, false, prefName = prefName)
     var executorSlotCountScale by sharedPreferences(context, 6, prefName = prefName)
     var executorFlushThreshold by sharedPreferences(context, 256, prefName = prefName)
     var shaderCompilationThreads by sharedPreferences(context, 0, prefName = prefName)

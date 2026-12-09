@@ -353,7 +353,7 @@ namespace skyline::gpu::interconnect {
 
                 return nullTextureView.get();
             }
-            texture = ctx.gpu.texture.FindOrCreate(guest, ctx.executor.tag);
+            texture = ctx.gpu.texture.FindOrCreate(guest, ctx.executor.tag, false, true);
         }
 
         textureHeaderCache[index] = {textureHeader, texture.get(), ctx.channelCtx.channelSequenceNumber};
