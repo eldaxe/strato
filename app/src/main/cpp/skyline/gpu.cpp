@@ -332,13 +332,27 @@ namespace skyline::gpu {
                          queueString, extensionString, traits.Summary(), traits.quirks.Summary());
         }
 
-        return vk::raii::Device(physicalDevice, vk::DeviceCreateInfo{
+        vk::DeviceCreateInfo deviceCreateInfo{
             .pNext = &enabledFeatures2,
             .queueCreateInfoCount = 1,
             .pQueueCreateInfos = &queueCreateInfo.get<vk::DeviceQueueCreateInfo>(),
             .enabledExtensionCount = static_cast<uint32_t>(pEnabledExtensions.size()),
             .ppEnabledExtensionNames = pEnabledExtensions.data(),
-        });
+        };
+        try {
+            return vk::raii::Device(physicalDevice, deviceCreateInfo);
+        } catch (const vk::SystemError &) {
+            if (!traits.supportsGlobalPriority)
+                throw;
+
+            // Some drivers expose VK_EXT_global_priority but reject the requested queue priority at device creation with
+            // VK_ERROR_INITIALIZATION_FAILED (notably Qualcomm proprietary, whose quirk entry requests High without the
+            // driver exposing the global priority query extension to verify it), the priority is only a scheduling hint
+            // so retry once without it rather than failing to create a device at all
+            LOGW("Failed to create Vulkan device with queue global priority {}, retrying without global priority", vk::to_string(traits.quirks.maxGlobalPriority));
+            queueCreateInfo.unlink<vk::DeviceQueueGlobalPriorityCreateInfoEXT>();
+            return vk::raii::Device(physicalDevice, deviceCreateInfo);
+        }
     }
 
     static PFN_vkGetInstanceProcAddr LoadVulkanDriver(const DeviceState &state, adrenotools_gpu_mapping *mapping) {
