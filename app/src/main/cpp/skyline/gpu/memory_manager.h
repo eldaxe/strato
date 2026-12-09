@@ -16,7 +16,7 @@ namespace skyline::gpu::memory {
         VmaAllocation vmaAllocation;
         vk::Buffer vkBuffer;
 
-        constexpr Buffer(u8 *pointer, size_t size, VmaAllocator vmaAllocator, vk::Buffer vkBuffer, VmaAllocation vmaAllocation)
+        Buffer(u8 *pointer, size_t size, VmaAllocator vmaAllocator, vk::Buffer vkBuffer, VmaAllocation vmaAllocation)
             : vmaAllocator(vmaAllocator),
               vkBuffer(vkBuffer),
               vmaAllocation(vmaAllocation),
@@ -24,7 +24,7 @@ namespace skyline::gpu::memory {
 
         Buffer(const Buffer &) = delete;
 
-        constexpr Buffer(Buffer &&other)
+        Buffer(Buffer &&other)
             : vmaAllocator(std::exchange(other.vmaAllocator, nullptr)),
               vmaAllocation(std::exchange(other.vmaAllocation, nullptr)),
               vkBuffer(std::exchange(other.vkBuffer, {})),
@@ -81,12 +81,12 @@ namespace skyline::gpu::memory {
         VmaAllocation vmaAllocation;
         vk::Image vkImage;
 
-        constexpr Image(VmaAllocator vmaAllocator, vk::Image vkImage, VmaAllocation vmaAllocation)
+        Image(VmaAllocator vmaAllocator, vk::Image vkImage, VmaAllocation vmaAllocation)
             : vmaAllocator(vmaAllocator),
               vkImage(vkImage),
               vmaAllocation(vmaAllocation) {}
 
-        constexpr Image(u8 *pointer, VmaAllocator vmaAllocator, vk::Image vkImage, VmaAllocation vmaAllocation)
+        Image(u8 *pointer, VmaAllocator vmaAllocator, vk::Image vkImage, VmaAllocation vmaAllocation)
             : pointer(pointer),
               vmaAllocator(vmaAllocator),
               vkImage(vkImage),
@@ -94,7 +94,7 @@ namespace skyline::gpu::memory {
 
         Image(const Image &) = delete;
 
-        constexpr Image(Image &&other)
+        Image(Image &&other)
             : pointer(std::exchange(other.pointer, nullptr)),
               vmaAllocator(std::exchange(other.vmaAllocator, nullptr)),
               vmaAllocation(std::exchange(other.vmaAllocation, nullptr)),

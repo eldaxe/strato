@@ -13,7 +13,7 @@ namespace fmt {
     template<size_t N>
     struct formatter<std::bitset<N>> : formatter<std::string> {
         template<typename FormatContext>
-        constexpr auto format(const std::bitset<N> &s, FormatContext &ctx) {
+        constexpr auto format(const std::bitset<N> &s, FormatContext &ctx) const {
             return formatter<std::string>::format(s.to_string(), ctx);
         }
     };
@@ -21,7 +21,7 @@ namespace fmt {
     template<class T> requires std::is_enum_v<T>
     struct formatter<T> : formatter<std::underlying_type_t<T>> {
         template<typename FormatContext>
-        constexpr auto format(T s, FormatContext &ctx) {
+        constexpr auto format(T s, FormatContext &ctx) const {
             return formatter<std::underlying_type_t<T >>::format(static_cast<std::underlying_type_t<T>>(s), ctx);
         }
     };
