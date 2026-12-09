@@ -137,6 +137,13 @@
             app:key="executor_flush_threshold"
             app:showSeekBarValue="true"
             app:title="@string/executor_flush_threshold" />
+        <org.stratoemu.strato.preference.IntegerListPreference
+            android:defaultValue="0"
+            android:entries="@array/shader_compilation_threads"
+            android:entryValues="@array/shader_compilation_threads_val"
+            app:key="shader_compilation_threads"
+            app:title="@string/shader_compilation_threads"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:summary="@string/use_direct_memory_import_desc"

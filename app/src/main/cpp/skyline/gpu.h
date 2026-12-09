@@ -34,6 +34,7 @@ namespace skyline::gpu {
         friend Buffer;
         friend BufferManager;
         friend TextureManager;
+        friend GraphicsPipelineAssembler;
 
       public:
         adrenotools_gpu_mapping adrenotoolsImportMapping{}; //!< Persistent struct to store active adrenotools mapping import info

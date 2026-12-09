@@ -123,4 +123,20 @@
         <item>1024</item>
         <item>2048</item>
     </integer-array>
+    <string-array name="shader_compilation_threads">
+        <item>Auto</item>
+        <item>1</item>
+        <item>2</item>
+        <item>4</item>
+        <item>6</item>
+        <item>8</item>
+    </string-array>
+    <integer-array name="shader_compilation_threads_val">
+        <item>0</item> <!-- Auto -->
+        <item>1</item>
+        <item>2</item>
+        <item>4</item>
+        <item>6</item>
+        <item>8</item>
+    </integer-array>
 </resources>

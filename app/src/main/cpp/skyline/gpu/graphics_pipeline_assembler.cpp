@@ -12,12 +12,15 @@
 namespace skyline::gpu {
     /**
      * @brief The amount of threads to compile graphics pipelines with
-     * @details The thread pool defaults to one thread per host core, on many-core devices (8+) a shader compilation burst
-     * then oversubscribes the CPU and starves the guest CPU emulation threads, causing stutter while shaders compile.
-     * At most half of the cores are used and at least two cores are always left to emulation.
+     * @details A non-zero requested count from the settings is honored as-is, clamped to the host core count. Otherwise the
+     * count is derived automatically: the thread pool defaults to one thread per host core, on many-core devices (8+) a shader
+     * compilation burst then oversubscribes the CPU and starves the guest CPU emulation threads, causing stutter while shaders
+     * compile. At most half of the cores are used and at least two cores are always left to emulation.
      */
-    static u32 GetPipelineCompilationThreadCount() {
+    static u32 GetPipelineCompilationThreadCount(u32 requested) {
         u32 coreCount{std::thread::hardware_concurrency()};
+        if (requested)
+            return std::clamp(requested, 1U, std::max(coreCount, 1U));
         if (coreCount <= 2)
             return 1;
         return std::min(coreCount / 2, coreCount - 2);
@@ -107,7 +110,7 @@ namespace skyline::gpu {
     GraphicsPipelineAssembler::GraphicsPipelineAssembler(GPU &gpu, std::string_view pipelineCacheDir)
         : gpu{gpu},
           vkPipelineCache{DeserialisePipelineCache(gpu, pipelineCacheDir)},
-          pool{gpu.traits.quirks.brokenMultithreadedPipelineCompilation ? 1U : GetPipelineCompilationThreadCount()},
+          pool{gpu.traits.quirks.brokenMultithreadedPipelineCompilation ? 1U : GetPipelineCompilationThreadCount(*gpu.state.settings->shaderCompilationThreads)},
           pipelineCacheDir{pipelineCacheDir} {}
 
     #define VEC_CPY(pointer, size) state.pointer, state.pointer + state.size
