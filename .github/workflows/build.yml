@@ -18,6 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 0
 
       - name: Pin Submodules
         run: |
@@ -26,7 +27,11 @@ jobs:
           # gitlink: the latest mbedtls moved its crypto headers into TF-PSA-Crypto and updating it is a separate
           # migration, it is not a drop-in bump like the rest
           pin() {
-            git -C "$1" fetch origin
+            # Fetch the exact target commit first: a plain `fetch origin` inside the checkout action's
+            # submodule clones only pulls the configured refspec, which missed branch-tip commits such as
+            # perfetto's releases/v12.x HEAD ("fatal: unable to read tree"). If the server refuses a direct
+            # SHA fetch, fall back to fetching every branch head, which always covers the pinned commits
+            git -C "$1" fetch origin "$2" || git -C "$1" fetch origin '+refs/heads/*:refs/remotes/origin/*'
             git -C "$1" checkout "$2"
             git -C "$1" submodule update --init --recursive
           }
@@ -103,7 +108,8 @@ jobs:
 
       - name: Show CCache Stats
         if: always()
-        run: ccache --show-stats
+        # Tolerate ccache missing entirely (e.g. the job died at checkout, before the install step ran)
+        run: ccache --show-stats || true
 
       - name: Compute git short sha
         shell: bash
