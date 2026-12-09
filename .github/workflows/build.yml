@@ -6,6 +6,10 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
+env:
+  NDK_VERSION: 26.1.10909125 # Must match ndkVersion in app/build.gradle
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,20 +30,33 @@ jobs:
           git -C app/libraries/audio-core fetch origin
           git -C app/libraries/audio-core checkout cbb6669d5088c07a3f1092eef0cba0a1248429de
 
-      - name: Restore CCache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          max-size: 3Gi
-
       - name: Restore Gradle Cache
         uses: actions/cache@v4
         with:
-          path: ~/.gradle/
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/build.gradle') }}-${{ hashFiles('app/**/*.xml') }}-${{ hashFiles('app/**.kt', 'app/**.java') }}
+          # Only dependency/wrapper caches are stored, the key only depends on the build scripts so it stays
+          # stable across source-only commits and the saved cache is actually reused by the next run
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            ${{ runner.os }}-gradle-${{ hashFiles('**/build.gradle') }}-${{ hashFiles('app/**/*.xml') }}-
-            ${{ runner.os }}-gradle-${{ hashFiles('**/build.gradle') }}-
             ${{ runner.os }}-gradle-
+
+      - name: Restore CCache
+        uses: actions/cache@v4
+        with:
+          # The key is unique per commit so an updated cache is saved at the end of every run (including failed
+          # ones, the cache post-step still runs), restore-keys makes every run start from the newest cache
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ runner.os }}-ccache-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-
+
+      - name: Set up CCache
+        run: |
+          command -v ccache >/dev/null || sudo apt-get install -y ccache
+          ccache --max-size=5G
+          ccache --zero-stats
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -59,6 +76,10 @@ jobs:
           CCACHE_COMPILERCHECK: "string:${{ env.NDK_VERSION }}" # Use NDK version instead of compiler timestamp
         # The release build is signed with the debug signing config (see app/build.gradle), no keystore secrets are needed
         run: ./gradlew --stacktrace --configuration-cache --build-cache --parallel --configure-on-demand assembleMainlineRelease
+
+      - name: Show CCache Stats
+        if: always()
+        run: ccache --show-stats
 
       - name: Compute git short sha
         shell: bash
