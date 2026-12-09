@@ -58,6 +58,7 @@ namespace skyline {
             isAudioOutputDisabled = ktSettings.GetBool("isAudioOutputDisabled");
             logLevel = ktSettings.GetInt<skyline::AsyncLogger::LogLevel>("logLevel");
             validationLayer = ktSettings.GetBool("validationLayer");
+            enableTextureOverlapEviction = ktSettings.GetBool("enableTextureOverlapEviction");
         };
     };
 }

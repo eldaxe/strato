@@ -68,6 +68,9 @@ class EmulationSettings private constructor(context : Context, prefName : String
     var logLevel by sharedPreferences(context, 2, prefName = prefName) // Info by default
     var validationLayer by sharedPreferences(context, false, prefName = prefName)
 
+    // Developer
+    var enableTextureOverlapEviction by sharedPreferences(context, true, prefName = prefName)
+
     /**
      * Copies all settings from the global settings to this instance.
      * This is a no-op if the instance this is called on is the global one

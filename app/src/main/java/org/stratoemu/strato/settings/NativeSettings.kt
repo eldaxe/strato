@@ -53,7 +53,10 @@ data class NativeSettings(
     var validationLayer : Boolean,
 
     // Presentation
-    var presentMode : Int = 0
+    var presentMode : Int = 0,
+
+    // Developer
+    var enableTextureOverlapEviction : Boolean = true
 ) {
     constructor(context : Context, pref : EmulationSettings) : this(
         pref.isDocked,
@@ -82,7 +85,8 @@ data class NativeSettings(
         pref.enableJit32FastMemoryAccess,
         pref.logLevel,
         BuildConfig.BUILD_TYPE != "release" && pref.validationLayer,
-        pref.presentMode
+        pref.presentMode,
+        pref.enableTextureOverlapEviction
     )
 
     /**

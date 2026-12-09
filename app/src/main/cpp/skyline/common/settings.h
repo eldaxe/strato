@@ -99,6 +99,9 @@ namespace skyline {
         Setting<AsyncLogger::LogLevel> logLevel; //!< The log level
         Setting<bool> validationLayer; //!< If the vulkan validation layer is enabled
 
+        // Developer
+        Setting<bool> enableTextureOverlapEviction; //!< If textures that overlap a newly created texture and are no longer referenced outside the texture manager are evicted, disabling this keeps the stock behaviour of retaining them for the whole session
+
         Settings() = default;
 
         virtual ~Settings() = default;

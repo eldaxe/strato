@@ -154,11 +154,6 @@
             android:summary="@string/force_max_gpu_clocks_desc"
             app:key="force_max_gpu_clocks"
             app:title="@string/force_max_gpu_clocks" />
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:summary="@string/free_guest_texture_memory_desc"
-            app:key="free_guest_texture_memory"
-            app:title="@string/free_guest_texture_memory" />
         <org.stratoemu.strato.preference.IntegerListPreference
             android:defaultValue="0"
             android:entries="@array/gpu_cache_limits"
@@ -224,5 +219,20 @@
             app:key="validation_layer"
             app:isPreferenceVisible="false"
             app:title="@string/validation_layer" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="category_developer_options"
+        android:title="@string/developer_options">
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:summary="@string/free_guest_texture_memory_desc"
+            app:key="free_guest_texture_memory"
+            app:title="@string/free_guest_texture_memory" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:summaryOff="@string/texture_overlap_eviction_disabled"
+            android:summaryOn="@string/texture_overlap_eviction_enabled"
+            app:key="enable_texture_overlap_eviction"
+            app:title="@string/texture_overlap_eviction" />
     </PreferenceCategory>
 </androidx.preference.PreferenceScreen>

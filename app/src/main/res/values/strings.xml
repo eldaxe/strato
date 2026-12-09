@@ -164,6 +164,11 @@
     <string name="jit32_fast_memory_access_disabled">The 32-bit JIT validates every guest memory access, this is slower but invalid accesses are handled cleanly</string>
     <string name="disable_subgroup_shuffle_enabled">Shader subgroup shuffle operations are disabled, may cause severe graphical issues</string>
     <string name="disable_subgroup_shuffle_disabled">Shader subgroup shuffle operations are enabled, ensures maximum accuracy</string>
+    <!-- Settings - Developer -->
+    <string name="developer_options">Developer Options</string>
+    <string name="texture_overlap_eviction">Texture Overlap Eviction</string>
+    <string name="texture_overlap_eviction_enabled">Unreferenced textures that overlap a newly created texture are evicted (Lower memory use)</string>
+    <string name="texture_overlap_eviction_disabled">Overlapping textures are retained for the whole session, as in stock Strato (Higher memory use)</string>
     <!-- Settings - Debug -->
     <string name="debug">Debug</string>
     <string name="log_level">Log Level</string>

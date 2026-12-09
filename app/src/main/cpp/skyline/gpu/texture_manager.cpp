@@ -145,7 +145,10 @@ namespace skyline::gpu {
 
         // Evict overlapping textures that nothing outside this manager references anymore (the deletion step 4.2 above was never implemented, so textures accumulated for the whole session)
         // Texture destruction is safe here: ~Texture synchronizes any GPU-dirty data back to the guest before freeing the backing
+        // This can be turned off in the developer options, which restores the stock behaviour of retaining every texture for the whole session
         for (auto &overlap : overlaps) {
+            if (!*gpu.state.settings->enableTextureOverlapEviction)
+                break;
             size_t managerRefs{static_cast<size_t>(std::count_if(textures.begin(), textures.end(), [&overlap](const TextureMapping &mapping) { return mapping.texture == overlap; }))};
             size_t matchRefs{static_cast<size_t>(std::count(matches.begin(), matches.end(), overlap))};
             // References are held by: the manager's mappings, `matches`, and the single entry in `overlaps` itself
