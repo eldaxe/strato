@@ -4,11 +4,25 @@
 #include <boost/functional/hash.hpp>
 #include <fstream>
 #include <filesystem>
+#include <thread>
 #include <gpu.h>
 #include "graphics_pipeline_assembler.h"
 #include "trait_manager.h"
 
 namespace skyline::gpu {
+    /**
+     * @brief The amount of threads to compile graphics pipelines with
+     * @details The thread pool defaults to one thread per host core, on many-core devices (8+) a shader compilation burst
+     * then oversubscribes the CPU and starves the guest CPU emulation threads, causing stutter while shaders compile.
+     * At most half of the cores are used and at least two cores are always left to emulation.
+     */
+    static u32 GetPipelineCompilationThreadCount() {
+        u32 coreCount{std::thread::hardware_concurrency()};
+        if (coreCount <= 2)
+            return 1;
+        return std::min(coreCount / 2, coreCount - 2);
+    }
+
     /**
      * @brief Unique header serialized into the pipeline cache filename as a hexdump to identify a particular driver
      */
@@ -93,7 +107,7 @@ namespace skyline::gpu {
     GraphicsPipelineAssembler::GraphicsPipelineAssembler(GPU &gpu, std::string_view pipelineCacheDir)
         : gpu{gpu},
           vkPipelineCache{DeserialisePipelineCache(gpu, pipelineCacheDir)},
-          pool{gpu.traits.quirks.brokenMultithreadedPipelineCompilation ? 1U : 0U},
+          pool{gpu.traits.quirks.brokenMultithreadedPipelineCompilation ? 1U : GetPipelineCompilationThreadCount()},
           pipelineCacheDir{pipelineCacheDir} {}
 
     #define VEC_CPY(pointer, size) state.pointer, state.pointer + state.size
