@@ -19,6 +19,12 @@ namespace skyline::gpu {
         std::vector<std::shared_ptr<Buffer>> bufferMappings; //!< A sorted vector of all buffer mappings
         LinearAllocatorState<> delegateAllocatorState; //!< Linear allocator used to allocate buffer delegates
         size_t nextBufferId{}; //!< The next unique buffer id to be assigned
+        bool directImportUnsupportedLogged{}; //!< If the warning about direct memory import being enabled but unsupported has been logged
+
+        /**
+         * @return If newly created buffers may use direct memory import: the setting must be on and the driver must actually support it (adrenotools import patch applied and a usable memory type found), the raw setting must never be used on its own as a failed import throws inside buffer creation and any exception there kills the emulated process
+         */
+        bool DirectImportEnabled();
 
         static constexpr size_t L2EntryGranularity{19}; //!< The amount of AS (in bytes) a single L2 PTE covers (512 KiB == 1 << 19)
         SegmentTable<Buffer *, constant::AddressSpaceSize, constant::PageSizeBits, L2EntryGranularity> bufferTable; //!< A page table of all buffer mappings for O(1) lookups on full matches

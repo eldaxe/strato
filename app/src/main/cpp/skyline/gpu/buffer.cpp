@@ -374,10 +374,21 @@ namespace skyline::gpu {
           isDirect{direct},
           id{id},
           megaBufferTableShift{std::max(std::bit_width(guest.size() / MegaBufferTableMaxEntries - 1), MegaBufferTableShiftMin)} {
-        if (isDirect)
-            directBacking = gpu.memory.ImportBuffer(mirror);
-        else
+        if (isDirect) {
+            try {
+                directBacking = gpu.memory.ImportBuffer(mirror);
+            } catch (const std::exception &e) {
+                // A failed import must never be fatal: buffer creation runs on the channel thread where any escaping
+                // exception kills the emulated process, so fall back to a staged backing for this buffer and disable
+                // direct import for the rest of the session to avoid repeatedly paying for a failing import
+                LOGE("Failed to import buffer (0x{:X} bytes) for direct memory import ({}), falling back to a staged buffer and disabling direct memory import for this session", mirror.size(), e.what());
+                gpu.traits.supportsAdrenoDirectMemoryImport = false;
+                isDirect = false;
+                backing = gpu.memory.AllocateBuffer(mirror.size());
+            }
+        } else {
             backing = gpu.memory.AllocateBuffer(mirror.size());
+        }
 
         megaBufferTable.resize(guest.size() / (1 << megaBufferTableShift));
     }

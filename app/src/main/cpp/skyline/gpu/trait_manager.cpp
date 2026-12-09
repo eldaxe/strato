@@ -211,6 +211,18 @@ namespace skyline::gpu {
             if ((memoryProps.memoryProperties.memoryTypes[i].propertyFlags & ReqMemFlags) == ReqMemFlags)
                 hostVisibleCoherentCachedMemoryType = i;
 
+        if (hostVisibleCoherentCachedMemoryType == std::numeric_limits<u32>::max()) {
+            // Not all drivers expose a single memory type that is device-local, host-visible, coherent and cached at once
+            // (notably Qualcomm proprietary splits these across types), fall back to the uncached variant of the same
+            // combination as direct memory import only needs host visibility and coherence to be correct, the cached
+            // type is purely a performance preference. If no type matches at all the trait stays invalid and direct
+            // memory import is treated as unsupported rather than being attempted with an invalid memory type index
+            constexpr auto FallbackMemFlags{vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent};
+            for (u32 i{}; i < memoryProps.memoryProperties.memoryTypeCount; i++)
+                if ((memoryProps.memoryProperties.memoryTypes[i].propertyFlags & FallbackMemFlags) == FallbackMemFlags)
+                    hostVisibleCoherentCachedMemoryType = i;
+        }
+
 
         minimumStorageBufferAlignment = static_cast<u32>(deviceProperties2.get().properties.limits.minStorageBufferOffsetAlignment);
 

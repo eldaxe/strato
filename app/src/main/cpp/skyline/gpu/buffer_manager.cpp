@@ -8,6 +8,18 @@
 namespace skyline::gpu {
     BufferManager::BufferManager(GPU &gpu) : gpu{gpu} {}
 
+    bool BufferManager::DirectImportEnabled() {
+        if (!*gpu.state.settings->useDirectMemoryImport)
+            return false;
+
+        bool supported{gpu.traits.supportsAdrenoDirectMemoryImport && gpu.traits.hostVisibleCoherentCachedMemoryType != std::numeric_limits<u32>::max()};
+        if (!supported && !directImportUnsupportedLogged) {
+            directImportUnsupportedLogged = true;
+            LOGW("Direct Memory Import is enabled but is not supported by this driver, staged buffers will be used instead");
+        }
+        return supported;
+    }
+
     bool BufferManager::BufferLessThan(const std::shared_ptr<Buffer> &it, u8 *pointer) {
         return it->guest->begin().base() < pointer;
     }
@@ -57,7 +69,7 @@ namespace skyline::gpu {
         std::shared_ptr<FenceCycle> newBufferCycle{};
         for (auto &srcBuffer : srcBuffers) {
             // Since new direct buffers will share the underlying backing of source buffers we don't need to wait for the GPU if they're dirty, for non direct buffers we do though as otherwise we won't be able to migrate their contents to the new backing
-            if (!*gpu.state.settings->useDirectMemoryImport && (srcBuffer->dirtyState == Buffer::DirtyState::GpuDirty || srcBuffer->AllCpuBackingWritesBlocked()))
+            if (!DirectImportEnabled() && (srcBuffer->dirtyState == Buffer::DirtyState::GpuDirty || srcBuffer->AllCpuBackingWritesBlocked()))
                 srcBuffer->WaitOnFence();
 
             // We can't chain cycles here as that may also introduce a deadlock since we have no way to determine what order to chain them in right now
@@ -82,7 +94,7 @@ namespace skyline::gpu {
                 highestAddress = mapping.end().base();
         }
 
-        LockedBuffer newBuffer{std::make_shared<Buffer>(delegateAllocatorState, gpu, span<u8>{lowestAddress, highestAddress}, nextBufferId++, *gpu.state.settings->useDirectMemoryImport), tag}; // If we don't lock the buffer prior to trapping it during synchronization, a race could occur with a guest trap acquiring the lock before we do and mutating the buffer prior to it being ready
+        LockedBuffer newBuffer{std::make_shared<Buffer>(delegateAllocatorState, gpu, span<u8>{lowestAddress, highestAddress}, nextBufferId++, DirectImportEnabled()), tag}; // If we don't lock the buffer prior to trapping it during synchronization, a race could occur with a guest trap acquiring the lock before we do and mutating the buffer prior to it being ready
 
         newBuffer->SetupStagedTraps();
         newBuffer->SynchronizeHost(false); // Overlaps don't necessarily fully cover the buffer so we have to perform a sync here to prevent any gaps
@@ -109,7 +121,7 @@ namespace skyline::gpu {
 
             newBuffer->everHadInlineUpdate |= srcBuffer->everHadInlineUpdate;
 
-            if (!*gpu.state.settings->useDirectMemoryImport) {
+            if (!DirectImportEnabled()) {
                 if (srcBuffer->dirtyState == Buffer::DirtyState::GpuDirty) {
                     if (srcBuffer.lock.IsFirstUsage() && newBuffer->dirtyState != Buffer::DirtyState::GpuDirty)
                         copyBuffer(*newBuffer->guest, *srcBuffer->guest, newBuffer->mirror.data(), srcBuffer->backing->data());
@@ -162,7 +174,7 @@ namespace skyline::gpu {
 
         if (overlaps.empty()) {
             // If we couldn't find any overlapping buffers, create a new buffer without coalescing
-            LockedBuffer buffer{std::make_shared<Buffer>(delegateAllocatorState, gpu, alignedGuestMapping, nextBufferId++, *gpu.state.settings->useDirectMemoryImport), tag};
+            LockedBuffer buffer{std::make_shared<Buffer>(delegateAllocatorState, gpu, alignedGuestMapping, nextBufferId++, DirectImportEnabled()), tag};
             buffer->SetupStagedTraps();
             InsertBuffer(*buffer);
             return buffer->GetView(static_cast<vk::DeviceSize>(guestMapping.begin() - buffer->guest->begin()), guestMapping.size());
