@@ -402,9 +402,16 @@ namespace skyline::gpu {
         }
 
         if (!libvulkanHandle) {
+            // Diagnostic: the GPU mapping import machinery (KGSL hooks installed at load time) is currently suspected of
+            // corrupting the Qualcomm proprietary driver state with the pinned libadrenotools build, its vkCreateDevice
+            // fails with VK_ERROR_INITIALIZATION_FAILED for every parameter combination while a reference build with a
+            // different libadrenotools build succeeds. Load the builtin driver without the import flag to isolate it:
+            // if device creation succeeds, the import hooks are the cause (Direct Memory Import stays unavailable until
+            // the libadrenotools pin is updated, buffers fall back to staged copies)
+            LOGW("Loading builtin Vulkan driver without GPU mapping import (diagnostic)");
             libvulkanHandle = adrenotools_open_libvulkan(
                 RTLD_NOW,
-                ADRENOTOOLS_DRIVER_FILE_REDIRECT | ADRENOTOOLS_DRIVER_GPU_MAPPING_IMPORT,
+                ADRENOTOOLS_DRIVER_FILE_REDIRECT,
                 nullptr, // We require Android 10 so don't need to supply
                 state.os->nativeLibraryPath.c_str(),
                 nullptr,
