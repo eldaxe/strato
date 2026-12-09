@@ -68,11 +68,11 @@ namespace skyline::jit {
                 return Callback{&ReadMpidrCallback, this};
         }
 
-        return std::monostate{};
+        return CallbackOrAccessOneWord{std::monostate{}};
     }
 
     Dynarmic::A32::Coprocessor::CallbackOrAccessTwoWords Coprocessor15::CompileGetTwoWords(bool, unsigned, CoprocReg) {
-        return std::monostate{};
+        return CallbackOrAccessTwoWords{std::monostate{}};
     }
 
     std::optional<Dynarmic::A32::Coprocessor::Callback> Coprocessor15::CompileLoadWords(bool, bool, CoprocReg, std::optional<std::uint8_t>) {
