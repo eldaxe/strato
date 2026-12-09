@@ -342,63 +342,19 @@ namespace skyline::gpu {
         try {
             return vk::raii::Device(physicalDevice, deviceCreateInfo);
         } catch (const vk::SystemError &) {
-            // Some drivers reject the requested queue global priority at device creation with VK_ERROR_INITIALIZATION_FAILED
-            // even though they expose VK_EXT_global_priority, the priority is only a scheduling hint so retry without it
-            if (traits.supportsGlobalPriority) {
-                LOGW("Failed to create Vulkan device with queue global priority {}, retrying without global priority", vk::to_string(traits.quirks.maxGlobalPriority));
-                queueCreateInfo.unlink<vk::DeviceQueueGlobalPriorityCreateInfoEXT>();
-                try {
-                    return vk::raii::Device(physicalDevice, deviceCreateInfo);
-                } catch (const vk::SystemError &) {
-                }
-            }
+            if (!traits.supportsGlobalPriority)
+                throw;
 
-            // The full feature chain is the remaining input a strict driver can reject at device creation (the Qualcomm
-            // proprietary driver fails here even without the priority struct while reporting identical traits, quirks and
-            // extensions to a working reference), retry with only the required features chained so the failing input is
-            // isolated: if this succeeds an optional feature struct is the cause, if it also fails the cause lies outside
-            // the device create parameters. Note that traits still report the optional features as supported in this case,
-            // this is a diagnostic configuration and must not be relied on for feature use
-            LOGW("Failed to create Vulkan device with the full feature chain, retrying with a minimal feature chain");
-            enabledFeatures2.unlink<vk::PhysicalDeviceCustomBorderColorFeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceVertexAttributeDivisorFeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceShaderDemoteToHelperInvocationFeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceShaderFloat16Int8Features>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceShaderAtomicInt64Features>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceUniformBufferStandardLayoutFeatures>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceProvokingVertexFeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDevicePrimitiveTopologyListRestartFeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceImagelessFramebufferFeatures>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceTransformFeedbackFeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceIndexTypeUint8FeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
-            enabledFeatures2.unlink<vk::PhysicalDeviceRobustness2FeaturesEXT>();
-            try {
-                auto device{vk::raii::Device(physicalDevice, deviceCreateInfo)};
-                LOGW("Created Vulkan device with a minimal feature chain, an optional feature struct in the full chain is rejected by this driver");
-                return device;
-            } catch (const vk::SystemError &) {
-                // The minimal chain above still carries every core VkPhysicalDeviceFeatures bit copied from the device
-                // report, a strict driver can also reject one of those at device creation even though it reports the
-                // feature as supported. Final diagnostic step: a fresh chain with every feature bit cleared except the
-                // required ones. If this also fails, the device create parameters are fully exonerated and the cause is
-                // in the state of the loaded driver or instance
-                LOGW("Failed to create Vulkan device with a minimal feature chain, retrying with only the required feature bits set");
-                vk::StructureChain<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceShaderDrawParametersFeatures> requiredFeatures;
-                auto &coreFeatures{requiredFeatures.get<vk::PhysicalDeviceFeatures2>().features};
-                coreFeatures.independentBlend = VK_TRUE;
-                coreFeatures.shaderImageGatherExtended = VK_TRUE;
-                coreFeatures.depthBiasClamp = VK_TRUE;
-                requiredFeatures.get<vk::PhysicalDeviceShaderDrawParametersFeatures>().shaderDrawParameters = VK_TRUE;
-                deviceCreateInfo.pNext = &requiredFeatures;
-                auto device{vk::raii::Device(physicalDevice, deviceCreateInfo)};
-                LOGW("Created Vulkan device with only the required feature bits set, a core feature bit in the device report is rejected by this driver");
-                return device;
-            }
+            // Some drivers expose VK_EXT_global_priority but reject the requested queue priority at device creation with
+            // VK_ERROR_INITIALIZATION_FAILED, the priority is only a scheduling hint so retry once without it rather than
+            // failing to create a device at all
+            LOGW("Failed to create Vulkan device with queue global priority {}, retrying without global priority", vk::to_string(traits.quirks.maxGlobalPriority));
+            queueCreateInfo.unlink<vk::DeviceQueueGlobalPriorityCreateInfoEXT>();
+            return vk::raii::Device(physicalDevice, deviceCreateInfo);
         }
     }
 
-    static PFN_vkGetInstanceProcAddr LoadVulkanDriver(const DeviceState &state, adrenotools_gpu_mapping *mapping) {
+    static PFN_vkGetInstanceProcAddr LoadVulkanDriver(const DeviceState &state, adrenotools_gpu_mapping **mapping) {
         void *libvulkanHandle{};
 
         // If the user has selected a custom driver, try to load it
@@ -411,7 +367,7 @@ namespace skyline::gpu {
                 (state.os->privateAppFilesPath + "gpu_drivers/" + *state.settings->gpuDriver + "/").c_str(),
                 (*state.settings->gpuDriverLibraryName).c_str(),
                 (state.os->publicAppFilesPath + "gpu/vk_file_redirect/").c_str(),
-                mapping
+                reinterpret_cast<void **>(mapping)
             );
 
             if (!libvulkanHandle) {
@@ -421,22 +377,15 @@ namespace skyline::gpu {
         }
 
         if (!libvulkanHandle) {
-            // Diagnostic: the GPU mapping import machinery (KGSL hooks installed at load time) is currently suspected of
-            // corrupting the Qualcomm proprietary driver state with the pinned libadrenotools build, its vkCreateDevice
-            // fails with VK_ERROR_INITIALIZATION_FAILED for every parameter combination while a reference build with a
-            // different libadrenotools build succeeds. Load the builtin driver without the import flag to isolate it:
-            // if device creation succeeds, the import hooks are the cause (Direct Memory Import stays unavailable until
-            // the libadrenotools pin is updated, buffers fall back to staged copies)
-            LOGW("Loading builtin Vulkan driver without GPU mapping import (diagnostic)");
             libvulkanHandle = adrenotools_open_libvulkan(
                 RTLD_NOW,
-                ADRENOTOOLS_DRIVER_FILE_REDIRECT,
+                ADRENOTOOLS_DRIVER_FILE_REDIRECT | ADRENOTOOLS_DRIVER_GPU_MAPPING_IMPORT,
                 nullptr, // We require Android 10 so don't need to supply
                 state.os->nativeLibraryPath.c_str(),
                 nullptr,
                 nullptr,
                 (state.os->publicAppFilesPath + "gpu/vk_file_redirect/").c_str(),
-                mapping
+                reinterpret_cast<void **>(mapping)
             );
 
             if (!libvulkanHandle) {
@@ -457,7 +406,7 @@ namespace skyline::gpu {
           vkInstance(CreateInstance(state, vkContext)),
           vkDebugReportCallback(CreateDebugReportCallback(this, vkInstance)),
           vkPhysicalDevice(CreatePhysicalDevice(vkInstance)),
-          vkDevice(CreateDevice(vkContext, vkPhysicalDevice, vkQueueFamilyIndex, traits, &adrenotoolsImportMapping)),
+          vkDevice(CreateDevice(vkContext, vkPhysicalDevice, vkQueueFamilyIndex, traits, adrenotoolsImportMapping)),
           vkQueue(vkDevice, vkQueueFamilyIndex, 0),
           memory(*this),
           scheduler(state, *this),

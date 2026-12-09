@@ -37,7 +37,7 @@ namespace skyline::gpu {
         friend GraphicsPipelineAssembler;
 
       public:
-        adrenotools_gpu_mapping adrenotoolsImportMapping{}; //!< Persistent struct to store active adrenotools mapping import info
+        adrenotools_gpu_mapping *adrenotoolsImportMapping{}; //!< Pointer to the adrenotools mapping import info, allocated and owned by libadrenotools when the driver is loaded with GPU mapping import
         vk::raii::Context vkContext;
         vk::raii::Instance vkInstance;
         vk::raii::DebugReportCallbackEXT vkDebugReportCallback; //!< An RAII Vulkan debug report manager which calls into 'GPU::DebugCallback'

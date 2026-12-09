@@ -262,7 +262,7 @@ namespace skyline::gpu {
 
                 brokenSubgroupShuffle = true;
                 brokenSpirvVectorAccessChain = true;
-                maxGlobalPriority = static_cast<vk::QueueGlobalPriorityEXT>(512); // The Adreno/Mali blob drivers reject the VK_EXT_global_priority enum value for high (1000) when they do not expose VK_EXT_global_priority_query, failing vkCreateDevice entirely, while 512 is accepted as their high priority level (as used by Skyline Edge)
+                maxGlobalPriority = vk::QueueGlobalPriorityEXT::eHigh;
                 break;
             }
 
@@ -278,7 +278,7 @@ namespace skyline::gpu {
 
                 brokenSpirvAccessChainOpt = true;
                 vkImageMutableFormatCostly = true; // Disables AFBC in some cases
-                maxGlobalPriority = static_cast<vk::QueueGlobalPriorityEXT>(512); // See the Qualcomm case above
+                maxGlobalPriority = vk::QueueGlobalPriorityEXT::eHigh;
                 break;
             }
 
@@ -288,7 +288,7 @@ namespace skyline::gpu {
             }
 
             case vk::DriverId::eAmdProprietary: {
-                maxGlobalPriority = static_cast<vk::QueueGlobalPriorityEXT>(512); // See the Qualcomm case above
+                maxGlobalPriority = vk::QueueGlobalPriorityEXT::eHigh;
                 break;
             }
 
