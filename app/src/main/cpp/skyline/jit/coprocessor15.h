@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <variant>
 #include <common/base.h>
 #include <dynarmic/interface/A32/coprocessor.h>

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright © 2024 Strato Team and Contributors (https://github.com/strato-emu/)
 
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <optional>
 #include <dynarmic/interface/exclusive_monitor.h>
 #include <nce.h>
 #include <common/settings.h>
