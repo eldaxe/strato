@@ -37,6 +37,8 @@ data class NativeSettings(
     var useDirectMemoryImport : Boolean,
     var forceMaxGpuClocks : Boolean,
     var freeGuestTextureMemory : Boolean,
+    var gpuCacheLimit : Int,
+    var enableAggressiveGpuEviction : Boolean,
     var disableShaderCache : Boolean,
 
     // Hacks
@@ -68,6 +70,8 @@ data class NativeSettings(
         pref.useDirectMemoryImport,
         pref.forceMaxGpuClocks,
         pref.freeGuestTextureMemory,
+        pref.gpuCacheLimit,
+        pref.enableAggressiveGpuEviction,
         pref.disableShaderCache,
         pref.enableFastGpuReadbackHack,
         pref.enableFastReadbackWrites,

@@ -53,6 +53,8 @@ class EmulationSettings private constructor(context : Context, prefName : String
     var useDirectMemoryImport by sharedPreferences(context, false, prefName = prefName)
     var forceMaxGpuClocks by sharedPreferences(context, false, prefName = prefName)
     var freeGuestTextureMemory by sharedPreferences(context, true, prefName = prefName)
+    var gpuCacheLimit by sharedPreferences(context, 0, prefName = prefName)
+    var enableAggressiveGpuEviction by sharedPreferences(context, false, prefName = prefName)
     var disableShaderCache by sharedPreferences(context, false, prefName = prefName)
 
     // Hacks

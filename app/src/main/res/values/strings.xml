@@ -142,6 +142,10 @@
     <string name="force_max_gpu_clocks_desc_unsupported">Your device does not support forcing maximum GPU clocks</string>
     <string name="free_guest_texture_memory">Free Guest Texture Memory</string>
     <string name="free_guest_texture_memory_desc">Allows guest texture data to be freed from memory when unneeded (Can rarely cause crashes)</string>
+    <string name="gpu_cache_limit">GPU Cache Limit</string>
+    <string name="aggressive_gpu_eviction">Aggressive GPU Cache Eviction</string>
+    <string name="aggressive_gpu_eviction_enabled">Unreferenced cached textures are evicted on every texture lookup and the cache is kept below its limit (Lower memory use but textures may need to be re-created more often)</string>
+    <string name="aggressive_gpu_eviction_disabled">Unreferenced cached textures are only evicted when a new texture is created and the cache exceeds its limit</string>
     <string name="shader_cache">Disable Shader Cache</string>
     <string name="shader_cache_disabled">Cached shaders won\'t be loaded, will cause stutters</string>
     <string name="shader_cache_enabled">Cached shaders will be loaded, can heavily reduce stuttering</string>

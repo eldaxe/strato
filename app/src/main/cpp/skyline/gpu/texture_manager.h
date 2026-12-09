@@ -28,6 +28,12 @@ namespace skyline::gpu {
         GPU &gpu;
         std::vector<TextureMapping> textures; //!< A sorted vector of all texture mappings
 
+        /**
+         * @brief Evicts textures that nothing outside the manager references until the cache is within the configured size limit
+         * @note Eviction is skipped entirely when no limit is configured, in aggressive mode the cache is trimmed to 75% of the limit
+         */
+        void EvictTexturesToLimit();
+
       public:
         TextureManager(GPU &gpu);
 

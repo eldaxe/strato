@@ -148,10 +148,23 @@
             app:key="force_max_gpu_clocks"
             app:title="@string/force_max_gpu_clocks" />
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:summary="@string/free_guest_texture_memory_desc"
             app:key="free_guest_texture_memory"
             app:title="@string/free_guest_texture_memory" />
+        <org.stratoemu.strato.preference.IntegerListPreference
+            android:defaultValue="0"
+            android:entries="@array/gpu_cache_limits"
+            android:entryValues="@array/gpu_cache_limits_val"
+            app:key="gpu_cache_limit"
+            app:title="@string/gpu_cache_limit"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:summaryOff="@string/aggressive_gpu_eviction_disabled"
+            android:summaryOn="@string/aggressive_gpu_eviction_enabled"
+            app:key="enable_aggressive_gpu_eviction"
+            app:title="@string/aggressive_gpu_eviction" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:summaryOff="@string/shader_cache_enabled"

@@ -115,6 +115,8 @@ namespace skyline::gpu {
          }
 
         if (layerMipMatch) {
+            if (*gpu.state.settings->enableAggressiveGpuEviction)
+                EvictTexturesToLimit();
             ContextLock textureLock{tag, *layerMipMatch};
             return layerMipMatch->GetView(guestTexture.viewType, vk::ImageSubresourceRange{
                 .aspectMask = guestTexture.aspect,
@@ -124,6 +126,8 @@ namespace skyline::gpu {
                 .layerCount = guestTexture.GetViewLayerCount(),
             }, guestTexture.format, guestTexture.swizzle);
         } else if (fullMatch) {
+            if (*gpu.state.settings->enableAggressiveGpuEviction)
+                EvictTexturesToLimit();
             ContextLock textureLock{tag, *fullMatch};
             return fullMatch->GetView(guestTexture.viewType, vk::ImageSubresourceRange{
                 .aspectMask = guestTexture.aspect,
@@ -164,6 +168,8 @@ namespace skyline::gpu {
             textures.emplace(mapping, TextureMapping{texture, it, guestMapping});
         }
 
+        EvictTexturesToLimit();
+
         return texture->GetView(guestTexture.viewType, vk::ImageSubresourceRange{
             .aspectMask = guestTexture.aspect,
             .baseMipLevel = guestTexture.viewMipBase,
@@ -171,5 +177,46 @@ namespace skyline::gpu {
             .baseArrayLayer = guestTexture.baseArrayLayer,
             .layerCount = guestTexture.GetViewLayerCount(),
         }, guestTexture.format, guestTexture.swizzle);
+    }
+
+    void TextureManager::EvictTexturesToLimit() {
+        u32 limitMb{*gpu.state.settings->gpuCacheLimit};
+        if (!limitMb)
+            return;
+
+        size_t limit{static_cast<size_t>(limitMb) << 20};
+        // Trim to 75% of the limit in aggressive mode so eviction doesn't run again for every following texture
+        size_t target{*gpu.state.settings->enableAggressiveGpuEviction ? (limit * 3) / 4 : limit};
+
+        // Account each texture once as a single texture can back several mappings in the vector, raw pointers are used so the accounting itself doesn't keep any texture alive
+        size_t total{};
+        std::vector<Texture *> counted;
+        for (auto &mapping : textures) {
+            if (std::find(counted.begin(), counted.end(), mapping.texture.get()) == counted.end()) {
+                counted.push_back(mapping.texture.get());
+                if (mapping.texture->guest)
+                    total += mapping.texture->guest->GetSize();
+            }
+        }
+        if (total <= target)
+            return;
+
+        for (Texture *candidate : counted) {
+            if (total <= target)
+                break;
+
+            auto it{std::find_if(textures.begin(), textures.end(), [candidate](const TextureMapping &mapping) { return mapping.texture.get() == candidate; })};
+            if (it == textures.end())
+                continue;
+
+            size_t managerRefs{static_cast<size_t>(std::count_if(textures.begin(), textures.end(), [candidate](const TextureMapping &mapping) { return mapping.texture.get() == candidate; }))};
+            // Only evict textures that nothing outside the manager references, destroying one is safe as ~Texture syncs any GPU-dirty data back to the guest first
+            if (it->texture.use_count() != static_cast<long>(managerRefs))
+                continue;
+
+            if (it->texture->guest)
+                total -= it->texture->guest->GetSize();
+            textures.erase(std::remove_if(textures.begin(), textures.end(), [candidate](const TextureMapping &mapping) { return mapping.texture.get() == candidate; }), textures.end());
+        }
     }
 }

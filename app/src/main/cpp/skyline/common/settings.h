@@ -82,6 +82,8 @@ namespace skyline {
         Setting<bool> useDirectMemoryImport; //!< If buffer emulation should be done by importing guest buffer mappings
         Setting<bool> forceMaxGpuClocks; //!< If the GPU should be forced to run at maximum clocks
         Setting<bool> freeGuestTextureMemory; //!< If guest textrue memory should be freed when the owning texture is GPU dirty
+        Setting<u32> gpuCacheLimit; //!< The maximum size of the GPU texture cache in megabytes, 0 for no limit
+        Setting<bool> enableAggressiveGpuEviction; //!< If the texture cache should also be trimmed on cache hits and below its limit, trading texture re-creation for lower memory use
 
         // Hacks
         Setting<bool> enableFastGpuReadbackHack; //!< If the CPU texture readback skipping hack should be used
