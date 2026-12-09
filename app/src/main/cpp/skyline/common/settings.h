@@ -31,6 +31,12 @@ namespace skyline {
             }
 
           public:
+            Setting() = default;
+
+            /**
+             * @brief Constructs a setting with an explicit default value, matching the Kotlin-side default so a setting that is read before Update() runs never silently observes a zero-initialized value
+             */
+            Setting(T initialValue) : value(std::move(initialValue)) {}
             /**
              * @return The underlying setting value
              */
@@ -61,46 +67,46 @@ namespace skyline {
 
       public:
         // System
-        Setting<bool> isDocked; //!< If the emulated Switch should be handheld or docked
-        Setting<std::string> usernameValue; //!< The user name to be supplied to the guest
-        Setting<std::string> profilePictureValue; //!< The profile picture path to be supplied to the guest
-        Setting<language::SystemLanguage> systemLanguage; //!< The system language
-        Setting<region::RegionCode> systemRegion; //!< The system region
-        Setting<bool> isInternetEnabled; //!< If emulator uses internet
+        Setting<bool> isDocked{true}; //!< If the emulated Switch should be handheld or docked
+        Setting<std::string> usernameValue{"Skyline"}; //!< The user name to be supplied to the guest
+        Setting<std::string> profilePictureValue{""}; //!< The profile picture path to be supplied to the guest
+        Setting<language::SystemLanguage> systemLanguage{language::SystemLanguage::AmericanEnglish}; //!< The system language
+        Setting<region::RegionCode> systemRegion{region::RegionCode::Auto}; //!< The system region
+        Setting<bool> isInternetEnabled{false}; //!< If emulator uses internet
 
         // Display
-        Setting<bool> forceTripleBuffering; //!< If the presentation engine should always triple buffer even if the swapchain supports double buffering
-        Setting<bool> disableFrameThrottling; //!< Allow the guest to submit frames without any blocking calls
-        Setting<u32> presentMode; //!< The Vulkan present mode to request (0: Auto, follows frame throttling, 1: FIFO, 2: FIFO Relaxed, 3: Mailbox, 4: Immediate)
-        Setting<bool> disableShaderCache;  //!< Prevents cached shaders from being loaded and disables caching of new shaders
+        Setting<bool> forceTripleBuffering{true}; //!< If the presentation engine should always triple buffer even if the swapchain supports double buffering
+        Setting<bool> disableFrameThrottling{false}; //!< Allow the guest to submit frames without any blocking calls
+        Setting<u32> presentMode{0}; //!< The Vulkan present mode to request (0: Auto, follows frame throttling, 1: FIFO, 2: FIFO Relaxed, 3: Mailbox, 4: Immediate)
+        Setting<bool> disableShaderCache{false};  //!< Prevents cached shaders from being loaded and disables caching of new shaders
 
         // GPU
-        Setting<std::string> gpuDriver; //!< The label of the GPU driver to use
-        Setting<std::string> gpuDriverLibraryName; //!< The name of the GPU driver library to use
-        Setting<u32> executorSlotCountScale; //!< Number of GPU executor slots that can be used concurrently
-        Setting<u32> executorFlushThreshold; //!< Number of commands that need to accumulate before they're flushed to the GPU
-        Setting<u32> shaderCompilationThreads; //!< The amount of threads to compile graphics pipelines with, 0 to derive the count automatically from the host core count
-        Setting<bool> useDirectMemoryImport; //!< If buffer emulation should be done by importing guest buffer mappings
-        Setting<bool> forceMaxGpuClocks; //!< If the GPU should be forced to run at maximum clocks
-        Setting<bool> freeGuestTextureMemory; //!< If guest textrue memory should be freed when the owning texture is GPU dirty
-        Setting<u32> gpuCacheLimit; //!< The maximum size of the GPU texture cache in megabytes, 0 for no limit
-        Setting<bool> enableAggressiveGpuEviction; //!< If the texture cache should also be trimmed on cache hits and below its limit, trading texture re-creation for lower memory use
+        Setting<std::string> gpuDriver{""}; //!< The label of the GPU driver to use
+        Setting<std::string> gpuDriverLibraryName{""}; //!< The name of the GPU driver library to use
+        Setting<u32> executorSlotCountScale{6}; //!< Number of GPU executor slots that can be used concurrently
+        Setting<u32> executorFlushThreshold{256}; //!< Number of commands that need to accumulate before they're flushed to the GPU
+        Setting<u32> shaderCompilationThreads{0}; //!< The amount of threads to compile graphics pipelines with, 0 to derive the count automatically from the host core count
+        Setting<bool> useDirectMemoryImport{false}; //!< If buffer emulation should be done by importing guest buffer mappings
+        Setting<bool> forceMaxGpuClocks{false}; //!< If the GPU should be forced to run at maximum clocks
+        Setting<bool> freeGuestTextureMemory{true}; //!< If guest textrue memory should be freed when the owning texture is GPU dirty
+        Setting<u32> gpuCacheLimit{0}; //!< The maximum size of the GPU texture cache in megabytes, 0 for no limit
+        Setting<bool> enableAggressiveGpuEviction{false}; //!< If the texture cache should also be trimmed on cache hits and below its limit, trading texture re-creation for lower memory use
 
         // Hacks
-        Setting<bool> enableFastGpuReadbackHack; //!< If the CPU texture readback skipping hack should be used
-        Setting<bool> enableFastReadbackWrites; //!< If buffers should be treated as CPU dirty when written with the readback hack
-        Setting<bool> disableSubgroupShuffle; //!< If shader subgroup suffle operations should be ignored
-        Setting<bool> enableJit32FastMemoryAccess; //!< If the 32-bit JIT should skip validating guest memory accesses against the kernel chunk map, faster but an invalid access faults the host instead of being reported cleanly
+        Setting<bool> enableFastGpuReadbackHack{false}; //!< If the CPU texture readback skipping hack should be used
+        Setting<bool> enableFastReadbackWrites{false}; //!< If buffers should be treated as CPU dirty when written with the readback hack
+        Setting<bool> disableSubgroupShuffle{false}; //!< If shader subgroup suffle operations should be ignored
+        Setting<bool> enableJit32FastMemoryAccess{false}; //!< If the 32-bit JIT should skip validating guest memory accesses against the kernel chunk map, faster but an invalid access faults the host instead of being reported cleanly
 
         // Audio
-        Setting<bool> isAudioOutputDisabled; //!< Disables audio output
+        Setting<bool> isAudioOutputDisabled{false}; //!< Disables audio output
 
         // Debug
-        Setting<AsyncLogger::LogLevel> logLevel; //!< The log level
-        Setting<bool> validationLayer; //!< If the vulkan validation layer is enabled
+        Setting<AsyncLogger::LogLevel> logLevel{AsyncLogger::LogLevel::Info}; //!< The log level
+        Setting<bool> validationLayer{false}; //!< If the vulkan validation layer is enabled
 
         // Developer
-        Setting<bool> enableTextureOverlapEviction; //!< If textures that overlap a newly created texture and are no longer referenced outside the texture manager are evicted, disabling this keeps the stock behaviour of retaining them for the whole session
+        Setting<bool> enableTextureOverlapEviction{true}; //!< If textures that overlap a newly created texture and are no longer referenced outside the texture manager are evicted, disabling this keeps the stock behaviour of retaining them for the whole session
 
         Settings() = default;
 

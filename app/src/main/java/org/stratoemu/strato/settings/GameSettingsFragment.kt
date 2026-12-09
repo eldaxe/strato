@@ -47,7 +47,8 @@ class GameSettingsFragment : PreferenceFragmentCompat() {
             findPreference("category_gpu"),
             findPreference("category_hacks"),
             findPreference("category_audio"),
-            findPreference("category_debug")
+            findPreference("category_debug"),
+            findPreference("category_developer_options")
         ).forEach { it?.dependency = "use_custom_settings" }
 
         // Uncheck `disable_frame_throttling` if `force_triple_buffering` gets disabled

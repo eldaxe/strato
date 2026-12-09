@@ -308,11 +308,12 @@ namespace skyline::gpu {
         // Apply BCeNabler for Adreno devices
         auto type{adrenotools_get_bcn_type(VK_VERSION_MAJOR(properties.driverVersion), VK_VERSION_MINOR(properties.driverVersion), properties.vendorID)};
         if (type == ADRENOTOOLS_BCN_PATCH) {
-            if (adrenotools_patch_bcn(reinterpret_cast<void *>(physicalDevice.getDispatcher()->vkGetPhysicalDeviceFormatProperties)))
+            if (adrenotools_patch_bcn(reinterpret_cast<void *>(physicalDevice.getDispatcher()->vkGetPhysicalDeviceFormatProperties))) {
                 LOGI("Applied BCeNabler patch");
-            else
-                throw exception("Failed to apply BCeNabler patch!");
-            bcnSupport.set();
+                bcnSupport.set();
+            } else
+                // Degrade instead of aborting (the approach Eden takes for the same patch): without bcnSupport, BCn formats fall back to R8G8B8A8/R8 in Texture::GetMissingFormat, so games keep running with slightly wrong rendering rather than not starting at all on a driver whose patch fails
+                LOGE("Failed to apply BCeNabler patch, continuing without BCn support");
         } else if (type == ADRENOTOOLS_BCN_BLOB) {
             LOGI("BCeNabler skipped, blob BCN support is present");
             bcnSupport.set();
