@@ -373,9 +373,28 @@ namespace skyline::gpu {
             enabledFeatures2.unlink<vk::PhysicalDeviceIndexTypeUint8FeaturesEXT>();
             enabledFeatures2.unlink<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
             enabledFeatures2.unlink<vk::PhysicalDeviceRobustness2FeaturesEXT>();
-            auto device{vk::raii::Device(physicalDevice, deviceCreateInfo)};
-            LOGW("Created Vulkan device with a minimal feature chain, an optional feature struct in the full chain is rejected by this driver");
-            return device;
+            try {
+                auto device{vk::raii::Device(physicalDevice, deviceCreateInfo)};
+                LOGW("Created Vulkan device with a minimal feature chain, an optional feature struct in the full chain is rejected by this driver");
+                return device;
+            } catch (const vk::SystemError &) {
+                // The minimal chain above still carries every core VkPhysicalDeviceFeatures bit copied from the device
+                // report, a strict driver can also reject one of those at device creation even though it reports the
+                // feature as supported. Final diagnostic step: a fresh chain with every feature bit cleared except the
+                // required ones. If this also fails, the device create parameters are fully exonerated and the cause is
+                // in the state of the loaded driver or instance
+                LOGW("Failed to create Vulkan device with a minimal feature chain, retrying with only the required feature bits set");
+                vk::StructureChain<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceShaderDrawParametersFeatures> requiredFeatures;
+                auto &coreFeatures{requiredFeatures.get<vk::PhysicalDeviceFeatures2>().features};
+                coreFeatures.independentBlend = VK_TRUE;
+                coreFeatures.shaderImageGatherExtended = VK_TRUE;
+                coreFeatures.depthBiasClamp = VK_TRUE;
+                requiredFeatures.get<vk::PhysicalDeviceShaderDrawParametersFeatures>().shaderDrawParameters = VK_TRUE;
+                deviceCreateInfo.pNext = &requiredFeatures;
+                auto device{vk::raii::Device(physicalDevice, deviceCreateInfo)};
+                LOGW("Created Vulkan device with only the required feature bits set, a core feature bit in the device report is rejected by this driver");
+                return device;
+            }
         }
     }
 
