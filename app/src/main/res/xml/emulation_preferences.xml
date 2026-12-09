@@ -242,7 +242,7 @@
             app:key="free_guest_texture_memory"
             app:title="@string/free_guest_texture_memory" />
         <SwitchPreferenceCompat
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:summaryOff="@string/texture_overlap_eviction_disabled"
             android:summaryOn="@string/texture_overlap_eviction_enabled"
             app:key="enable_texture_overlap_eviction"

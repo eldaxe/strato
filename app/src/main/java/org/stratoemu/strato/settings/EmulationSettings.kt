@@ -71,7 +71,7 @@ class EmulationSettings private constructor(context : Context, prefName : String
     var validationLayer by sharedPreferences(context, false, prefName = prefName)
 
     // Developer
-    var enableTextureOverlapEviction by sharedPreferences(context, true, prefName = prefName)
+    var enableTextureOverlapEviction by sharedPreferences(context, false, prefName = prefName)
 
     /**
      * Copies all settings from the global settings to this instance.

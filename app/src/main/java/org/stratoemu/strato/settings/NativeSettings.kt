@@ -56,7 +56,7 @@ data class NativeSettings(
     var presentMode : Int = 0,
 
     // Developer
-    var enableTextureOverlapEviction : Boolean = true,
+    var enableTextureOverlapEviction : Boolean = false,
 
     // Presentation (resolution scale)
     var renderResolution : Int = 0,
