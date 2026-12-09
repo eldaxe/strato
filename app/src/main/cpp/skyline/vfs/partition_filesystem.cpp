@@ -16,15 +16,29 @@ namespace skyline::vfs {
             throw exception("Invalid filesystem magic: {}", header.magic);
 
         size_t entrySize{hashed ? sizeof(HashedFileEntry) : sizeof(PartitionFileEntry)};
+
+        // The header fields come straight from the file being parsed, so validate them against the
+        // backing before trusting them. An out-of-range file count or string table size would drive
+        // reads and a vector allocation from corrupt data, and a per-entry string table offset past
+        // the end of the table made std::string read through a wild pointer (a SIGSEGV while an NSP
+        // was being scanned in NspLoader) instead of failing with a clean, catchable exception
+        if (header.numFiles > (backing->size - sizeof(FsHeader)) / entrySize)
+            throw exception("Partition filesystem file count is out of range: {} files in a 0x{:X} byte backing", header.numFiles, backing->size);
+
         size_t stringTableOffset{sizeof(FsHeader) + (header.numFiles * entrySize)};
+        if (stringTableOffset > backing->size || header.stringTableSize > backing->size - stringTableOffset)
+            throw exception("Partition filesystem string table is out of range: offset 0x{:X}, size 0x{:X}, backing size 0x{:X}", stringTableOffset, header.stringTableSize, backing->size);
         fileDataOffset = stringTableOffset + header.stringTableSize;
 
         std::vector<char> stringTable(header.stringTableSize + 1);
         backing->Read(span(stringTable).first(header.stringTableSize), stringTableOffset);
         stringTable[header.stringTableSize] = 0;
 
-        for (u32 entryOffset{sizeof(FsHeader)}; entryOffset < header.numFiles * entrySize; entryOffset += entrySize) {
-            auto entry{backing->Read<PartitionFileEntry>(entryOffset)};
+        for (u32 i{}; i < header.numFiles; i++) {
+            auto entry{backing->Read<PartitionFileEntry>(sizeof(FsHeader) + (i * entrySize))};
+
+            if (entry.stringTableOffset >= header.stringTableSize)
+                throw exception("Partition filesystem entry name offset is out of range: {} in a 0x{:X} byte string table", entry.stringTableOffset, header.stringTableSize);
 
             std::string name(&stringTable[entry.stringTableOffset]);
             fileMap.emplace(name, entry);

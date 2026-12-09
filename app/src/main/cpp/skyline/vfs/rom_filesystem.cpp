@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright © 2020 Skyline Team and Contributors (https://github.com/skyline-emu/)
 
+#include <unordered_set>
 #include "region_backing.h"
 #include "rom_filesystem.h"
 
@@ -11,9 +12,19 @@ namespace skyline::vfs {
     }
 
     void RomFileSystem::TraverseFiles(u32 offset, const std::string &path) {
+        // The offsets and name sizes below come straight from the file being parsed: a sibling
+        // chain that loops back on itself would otherwise traverse forever, and a corrupt name
+        // size would size a vector allocation, so both are rejected with a clean exception
+        std::unordered_set<u32> visited;
         RomFsFileEntry entry;
         do {
+            if (!visited.emplace(offset).second)
+                throw exception("RomFS file entry chain loops back to offset 0x{:X}", offset);
+
             entry = backing->Read<RomFsFileEntry>(header.fileMetaTableOffset + offset);
+
+            if (entry.nameSize > backing->size)
+                throw exception("RomFS file entry name size is out of range: 0x{:X} in a 0x{:X} byte backing", entry.nameSize, backing->size);
 
             if (entry.nameSize) {
                 std::vector<char> name(entry.nameSize);
@@ -27,10 +38,23 @@ namespace skyline::vfs {
         } while (offset != constant::RomFsEmptyEntry);
     }
 
-    void RomFileSystem::TraverseDirectory(u32 offset, const std::string &path) {
+    void RomFileSystem::TraverseDirectory(u32 offset, const std::string &path, u32 depth) {
+        // Directory entries form a tree purely through offsets stored in the file: cap the depth
+        // so a child chain that loops (directly or through siblings) exhausts neither the stack
+        // nor the traversal, and reject sibling loops and corrupt name sizes as in TraverseFiles
+        if (depth > 32)
+            throw exception("RomFS directory nesting is too deep at offset 0x{:X}", offset);
+
+        std::unordered_set<u32> visited;
         RomFsDirectoryEntry entry;
         do {
+            if (!visited.emplace(offset).second)
+                throw exception("RomFS directory entry chain loops back to offset 0x{:X}", offset);
+
             entry = backing->Read<RomFsDirectoryEntry>(header.dirMetaTableOffset + offset);
+
+            if (entry.nameSize > backing->size)
+                throw exception("RomFS directory entry name size is out of range: 0x{:X} in a 0x{:X} byte backing", entry.nameSize, backing->size);
 
             std::string childPath(path);
             if (entry.nameSize) {
@@ -45,7 +69,7 @@ namespace skyline::vfs {
                 TraverseFiles(entry.fileOffset, childPath);
 
             if (entry.childOffset != constant::RomFsEmptyEntry)
-                TraverseDirectory(entry.childOffset, childPath);
+                TraverseDirectory(entry.childOffset, childPath, depth + 1);
 
             offset = entry.siblingOffset;
         } while (entry.siblingOffset != constant::RomFsEmptyEntry);
@@ -86,9 +110,16 @@ namespace skyline::vfs {
         if (listMode.file) {
             RomFileSystem::RomFsFileEntry romFsFileEntry;
             u32 offset{ownEntry.fileOffset};
+            std::unordered_set<u32> visited;
 
             do {
+                if (!visited.emplace(offset).second)
+                    throw exception("RomFS file entry chain loops back to offset 0x{:X}", offset);
+
                 romFsFileEntry = backing->Read<RomFileSystem::RomFsFileEntry>(header.fileMetaTableOffset + offset);
+
+                if (romFsFileEntry.nameSize > backing->size)
+                    throw exception("RomFS file entry name size is out of range: 0x{:X} in a 0x{:X} byte backing", romFsFileEntry.nameSize, backing->size);
 
                 if (romFsFileEntry.nameSize) {
                     std::vector<char> name(romFsFileEntry.nameSize);
@@ -104,9 +135,16 @@ namespace skyline::vfs {
         if (listMode.directory) {
             RomFileSystem::RomFsDirectoryEntry romFsDirectoryEntry;
             u32 offset{ownEntry.childOffset};
+            std::unordered_set<u32> visited;
 
             do {
+                if (!visited.emplace(offset).second)
+                    throw exception("RomFS directory entry chain loops back to offset 0x{:X}", offset);
+
                 romFsDirectoryEntry = backing->Read<RomFileSystem::RomFsDirectoryEntry>(header.dirMetaTableOffset + offset);
+
+                if (romFsDirectoryEntry.nameSize > backing->size)
+                    throw exception("RomFS directory entry name size is out of range: 0x{:X} in a 0x{:X} byte backing", romFsDirectoryEntry.nameSize, backing->size);
 
                 if (romFsDirectoryEntry.nameSize) {
                     std::vector<char> name(romFsDirectoryEntry.nameSize);

@@ -30,7 +30,7 @@ namespace skyline {
              * @param offset The offset of the directory entry to traverses the directories in
              * @param path The path to the supplied directory entry
              */
-            void TraverseDirectory(u32 offset, const std::string &path);
+            void TraverseDirectory(u32 offset, const std::string &path, u32 depth = 0);
 
           protected:
             std::shared_ptr<Backing> OpenFileImpl(const std::string &path, Backing::Mode mode) override;
