@@ -106,8 +106,11 @@ namespace skyline::gpu {
         std::scoped_lock textureLock(*frame.textureView);
 
         auto texture{frame.textureView->texture};
-        if (frame.textureView->format != swapchainFormat || texture->dimensions != swapchainExtent)
-            UpdateSwapchain(frame.textureView->format, texture->dimensions);
+        // The swapchain must always be created at the guest size of the presented texture, never at its host size:
+        // a resolution scaled texture has a smaller backing and using it here would shrink the presented image on screen
+        texture::Dimensions presentExtent{texture->guest ? texture->guest->dimensions : texture->dimensions};
+        if (frame.textureView->format != swapchainFormat || presentExtent != swapchainExtent)
+            UpdateSwapchain(frame.textureView->format, presentExtent);
 
         int result;
         if (frame.crop && frame.crop != windowCrop) {

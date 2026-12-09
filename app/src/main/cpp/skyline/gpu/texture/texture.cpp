@@ -1171,7 +1171,9 @@ namespace skyline::gpu {
 
         if (source->layout == vk::ImageLayout::eUndefined)
             throw exception("Cannot copy from image with undefined layout");
-        else if (source->dimensions != dimensions)
+        else if (source->dimensions != dimensions && !(source->IsResolutionScaled() && source->guest && source->guest->dimensions == dimensions))
+            // A resolution scaled source is exempted: its backing is smaller than this image but its guest surface matches,
+            // the copy below blits it up to this image's full size instead of copying 1:1
             throw exception("Cannot copy from image with different dimensions");
 
         TRACE_EVENT("gpu", "Texture::CopyFrom");
@@ -1223,20 +1225,23 @@ namespace skyline::gpu {
                     .layerCount = subresource.layerCount == VK_REMAINING_ARRAY_LAYERS ? layerCount - subresource.baseArrayLayer : subresource.layerCount,
                     };
                 for (; subresourceLayers.mipLevel < (subresource.levelCount == VK_REMAINING_MIP_LEVELS ? levelCount - subresource.baseMipLevel : subresource.levelCount); subresourceLayers.mipLevel++) {
-                    if (srcFormat != format) {
+                    if (srcFormat != format || source->IsResolutionScaled()) {
+                        // A blit is required when the formats differ and also when the source is resolution scaled, as its
+                        // backing is smaller than this image and the blit stretches it to this image's full size
+                        u32 level{subresourceLayers.mipLevel};
                         commandBuffer.blitImage(sourceBacking, vk::ImageLayout::eTransferSrcOptimal, destinationBacking, vk::ImageLayout::eTransferDstOptimal, vk::ImageBlit{
                                 .srcSubresource = subresourceLayers,
                                 .srcOffsets = std::array<vk::Offset3D, 2>{
                                     vk::Offset3D{0, 0, 0},
-                                    vk::Offset3D{static_cast<i32>(dimensions.width),
-                                                 static_cast<i32>(dimensions.height),
+                                    vk::Offset3D{static_cast<i32>(std::max(1U, source->dimensions.width >> level)),
+                                                 static_cast<i32>(std::max(1U, source->dimensions.height >> level)),
                                                  static_cast<i32>(subresourceLayers.layerCount)}
                                 },
                                 .dstSubresource = subresourceLayers,
                                 .dstOffsets = std::array<vk::Offset3D, 2>{
                                     vk::Offset3D{0, 0, 0},
-                                    vk::Offset3D{static_cast<i32>(dimensions.width),
-                                                 static_cast<i32>(dimensions.height),
+                                    vk::Offset3D{static_cast<i32>(std::max(1U, dimensions.width >> level)),
+                                                 static_cast<i32>(std::max(1U, dimensions.height >> level)),
                                                  static_cast<i32>(subresourceLayers.layerCount)}
                                 }
                             }, vk::Filter::eLinear);
