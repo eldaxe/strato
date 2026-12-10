@@ -472,7 +472,7 @@ namespace skyline::soc::gm20b::engine::maxwell3d {
         switch (semaphore.info.structureSize) {
             case type::SemaphoreInfo::StructureSize::OneWord:
                 channelCtx.asCtx->gmmu.Write(semaphore.address, static_cast<u32>(result));
-                LOGD("address: 0x{:X} payload: {}", semaphore.address, result);
+                LOGD("address: 0x{:X} payload: {}", static_cast<u64>(semaphore.address), result);
                 break;
 
             case type::SemaphoreInfo::StructureSize::FourWords: {
@@ -480,7 +480,7 @@ namespace skyline::soc::gm20b::engine::maxwell3d {
                 u64 timestamp{GetGpuTimeTicks()};
                 channelCtx.asCtx->gmmu.Write(semaphore.address + 8, timestamp);
                 channelCtx.asCtx->gmmu.Write(semaphore.address, result);
-                LOGD("address: 0x{:X} payload: {} timestamp: {}", semaphore.address, result, timestamp);
+                LOGD("address: 0x{:X} payload: {} timestamp: {}", static_cast<u64>(semaphore.address), result, timestamp);
 
                 break;
             }
