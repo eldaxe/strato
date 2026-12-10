@@ -148,7 +148,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
 
     void PipelineStageState::Flush(InterconnectContext &ctx) {
         if (engine->pipeline.shader.type != shaderType)
-            throw exception("Shader type mismatch: {} != {}!", engine->pipeline.shader.type, static_cast<u8>(shaderType));
+            throw exception("Shader type mismatch: {} != {}!", static_cast<u8>(engine->pipeline.shader.type), static_cast<u8>(shaderType));
 
         if (!engine->pipeline.shader.enable && shaderType != engine::Pipeline::Shader::Type::Vertex) {
             hash = 0;

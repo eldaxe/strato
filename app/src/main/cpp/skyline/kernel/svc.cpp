@@ -640,7 +640,7 @@ namespace skyline::kernel::svc {
                     break;
 
                 default: {
-                    LOGW("'handle' type invalid: 0x{:X} ({})", handle, object->objectType);
+                    LOGW("'handle' type invalid: 0x{:X} ({})", handle, static_cast<int>(object->objectType));
                     ctx.w0 = result::InvalidHandle;
                     return;
                 }

@@ -61,7 +61,7 @@ namespace skyline::soc::host1x {
                 vicClass.CallMethod(method, argument);
                 break;
             default:
-                LOGE("Sending method to unimplemented class: 0x{:X}", targetClass);
+                LOGE("Sending method to unimplemented class: 0x{:X}", static_cast<u16>(targetClass));
                 break;
         }
     }

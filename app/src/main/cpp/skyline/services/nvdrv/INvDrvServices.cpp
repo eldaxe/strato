@@ -9,7 +9,7 @@
 
 #define NVRESULT(x) [&response](NvResult err) {         \
         if (err != NvResult::Success)                   \
-            LOGD("IOCTL Failed: 0x{:X}", err); \
+            LOGD("IOCTL Failed: 0x{:X}", static_cast<i32>(err)); \
         response.Push<NvResult>(err);                   \
         return Result{};                                \
     } (x)

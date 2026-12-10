@@ -203,7 +203,7 @@ namespace skyline {
                     else if (item == nullptr)
                         throw exception("GetHandle was called with a deleted handle: 0x{:X}", handle);
                     else
-                        throw exception("Tried to get kernel object (0x{:X}) with different type: {} when object is {}", handle, objectType, item->objectType);
+                        throw exception("Tried to get kernel object (0x{:X}) with different type: {} when object is {}", handle, static_cast<int>(objectType), static_cast<int>(item->objectType));
                 } catch (const std::out_of_range &) {
                     throw std::out_of_range(fmt::format("GetHandle was called with an invalid handle: 0x{:X}", handle));
                 }

@@ -109,7 +109,7 @@ namespace skyline::soc::gm20b {
                                                                           });
                     break;
                 default:
-                    LOGW("Called method 0x{:X} out of bounds for engine 0x{:X}, args: 0x{:X}", method, subChannel, *argument);
+                    LOGW("Called method 0x{:X} out of bounds for engine 0x{:X}, args: 0x{:X}", method, static_cast<u8>(subChannel), *argument);
                     break;
             }
         }
@@ -137,7 +137,7 @@ namespace skyline::soc::gm20b {
                 channelCtx.fermi2D.CallMethod(method, argument);
                 break;
             default:
-                LOGW("Called method 0x{:X} in unimplemented engine 0x{:X}, args: 0x{:X}", method, subChannel, argument);
+                LOGW("Called method 0x{:X} in unimplemented engine 0x{:X}, args: 0x{:X}", method, static_cast<u8>(subChannel), argument);
                 break;
         }
     }
@@ -157,7 +157,7 @@ namespace skyline::soc::gm20b {
                 channelCtx.maxwellDma.CallMethodBatchNonInc(method, arguments);
                 break;
             default:
-                LOGW("Called method 0x{:X} in unimplemented engine 0x{:X} with batch args", method, subChannel);
+                LOGW("Called method 0x{:X} in unimplemented engine 0x{:X} with batch args", method, static_cast<u8>(subChannel));
                 break;
         }
     }

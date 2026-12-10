@@ -62,7 +62,7 @@ namespace skyline::service::fssrv {
                 case SaveDataType::Cache:
                     return fmt::format("{}/save/cache/{:016X}/", spaceIdStr, attribute.programId);
                 default:
-                    throw exception("Unsupported savedata type: {}", attribute.type);
+                    throw exception("Unsupported savedata type: {}", static_cast<u8>(attribute.type));
             }
         }()};
 

@@ -18,7 +18,7 @@ namespace skyline::applet {
 
         errorStorage = PopNormalInput();
         auto errorCommonHeader{errorStorage->GetSpan().as<ErrorCommonHeader>()};
-        LOGD("ErrorApplet: version: 0x{:X}, type: 0x{:X}", commonArg.apiVersion, errorCommonHeader.type);
+        LOGD("ErrorApplet: version: 0x{:X}, type: 0x{:X}", commonArg.apiVersion, static_cast<u8>(errorCommonHeader.type));
 
         switch (errorCommonHeader.type) {
             case ErrorType::ErrorCommonArg:
@@ -28,7 +28,7 @@ namespace skyline::applet {
                 HandleApplicationErrorArg();
                 break;
             default:
-                throw exception("ErrorApplet type 0x{:X} is not implemented", errorCommonHeader.type);
+                throw exception("ErrorApplet type 0x{:X} is not implemented", static_cast<u8>(errorCommonHeader.type));
         }
 
         // Notify the guest that we've finished running
