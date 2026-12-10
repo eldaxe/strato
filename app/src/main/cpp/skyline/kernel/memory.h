@@ -416,12 +416,12 @@ namespace skyline {
 template<>
 struct fmt::formatter<skyline::memory::Permission> {
     template<typename ParseContext>
-    constexpr auto parse(ParseContext &ctx) {
+    constexpr auto parse(ParseContext &ctx) const {
         return ctx.begin();
     }
 
     template<typename FormatContext>
-    constexpr auto format(skyline::memory::Permission const &permission, FormatContext &ctx) {
+    constexpr auto format(skyline::memory::Permission const &permission, FormatContext &ctx) const {
         return fmt::format_to(ctx.out(), "{}{}{}", permission.r ? 'R' : '-', permission.w ? 'W' : '-', permission.x ? 'X' : '-');
     }
 };

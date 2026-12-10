@@ -4,8 +4,10 @@
 #pragma once
 
 #include <bitset>
+#include <optional>
 #include <fmt/format.h>
 #include "base.h"
+#include "result.h"  // the complete Result: its formatter below reads .raw, a forward declaration is not enough
 
 // Forward declarations of the enums that get explicit formatters below: naming them here, in the header every
 // formatting path includes first, means their specializations are declared before any use in every translation
@@ -18,13 +20,6 @@ namespace skyline::language {
 
 namespace skyline::loader {
     enum class LoaderResult : int8_t;
-}
-
-namespace skyline {
-    union Result;
-    namespace memory {
-        union Permission;
-    }
 }
 
 namespace fmt {
@@ -76,9 +71,10 @@ namespace fmt {
     };
 
     /**
-     * @brief Formatters for the Result and Permission unions, formatted as their raw value: fmt 12 no longer
-     * formats a union through a conversion operator, and both are passed bare to format calls across the tree
-     * (a Result with {:X} in KProcess.cpp, a Permission in svc.cpp)
+     * @brief Formatter for the Result union, formatted as its raw value: fmt 12 no longer formats a union
+     * through a conversion operator, and it is passed bare to format calls across the tree (with {:X} in
+     * KProcess.cpp). memory::Permission keeps its own RWX formatter in kernel/memory.h -- do not add another
+     * specialization here, every unit including kernel/memory.h would redefine it.
      */
     template<>
     struct formatter<skyline::Result> : formatter<skyline::u32> {
@@ -88,11 +84,4 @@ namespace fmt {
         }
     };
 
-    template<>
-    struct formatter<skyline::memory::Permission> : formatter<skyline::u32> {
-        template<typename FormatContext>
-        constexpr auto format(const skyline::memory::Permission &s, FormatContext &ctx) const {
-            return formatter<skyline::u32>::format(static_cast<skyline::u32>(s.raw), ctx);
-        }
-    };
 }
