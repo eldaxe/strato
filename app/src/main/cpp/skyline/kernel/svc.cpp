@@ -74,7 +74,7 @@ namespace skyline::kernel::svc {
         auto chunk{state.process->memory.GetChunk(address).value()};
         if (!chunk.second.state.permissionChangeAllowed) [[unlikely]] {
             ctx.w0 = result::InvalidState;
-            LOGW("Permission change not allowed for chunk at: {}, state: 0x{:X}", chunk.first, chunk.second.state.value);
+            LOGW("Permission change not allowed for chunk at: {}, state: 0x{:X}", fmt::ptr(chunk.first), chunk.second.state.value);
             return;
         }
 
