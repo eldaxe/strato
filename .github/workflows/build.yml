@@ -36,6 +36,36 @@ jobs:
           git submodule sync --recursive
           git submodule update --init --recursive --jobs 4
 
+      - name: Pin Submodules
+        run: |
+          # The code is adapted to the latest submodule APIs (libadrenotools master, fmt 12, thread-pool v5,
+          # Vulkan-Hpp with vulkan_format_traits.hpp, ...), but the recorded gitlinks are stale, so every
+          # submodule is fetched at its pinned commit here. mbedtls intentionally stays on its gitlink: the
+          # latest mbedtls moved its crypto headers into TF-PSA-Crypto and updating it is a separate migration.
+          # dynarmic and audio-core are pinned by the JIT step below.
+          pin() {
+            git -C "$1" fetch origin "$2" || git -C "$1" fetch origin '+refs/heads/*:refs/remotes/origin/*'
+            git -C "$1" checkout "$2"
+            git -C "$1" submodule update --init --recursive
+          }
+          pin app/libraries/fmt f66293d715a216080032708ff9e725b6d4e5017f
+          pin app/libraries/oboe 8ebd38851d4da3150dc16976d1aa5fa9d1efd988
+          pin app/libraries/lz4 97a6bd2a04b263c1287ea83a9e1db705968aae36
+          pin app/libraries/frozen 6791f856c7ff69010004e0a456af8ac43935ed80
+          pin app/libraries/tzcode de5ced3d4b76dd24bc43628127e26a9c7eb098d3
+          pin app/libraries/perfetto 3f02be823cef0f54e720c0382ffc4507f48e6e4b
+          pin app/libraries/vkhpp ce042615325b382dc8246e508c73cee3e9e348b8
+          pin app/libraries/vkma 0f1a757da579831283413295cc7f3b47eb521c77
+          pin app/libraries/opus 2afd6616181997fe1200c3640d6ee1dd0efca2e4
+          pin app/libraries/boost 3add7bd2d5af43a5332d4076bb87fd717824b7d6
+          pin app/libraries/range 5ba39112d2eafbb3c851a16a537f29b445022998
+          pin app/libraries/sirit 4ab79a8c023aa63caaa93848b09b9fe8b183b1a9
+          pin app/libraries/shader-compiler 8717c8f6d7deab58032e042b027ed84838833824
+          pin app/libraries/adrenotools 8fae8ce254dfc1344527e05301e43f37dea2df80
+          pin app/libraries/robin-map 91362aab8f2c63ef90bf7c21fb2c3283ded5ae48
+          pin app/libraries/thread-pool bd4533f1f70c2b975cbd5769a60d8eaaea1d2233
+          pin app/libraries/cubeb 2d93d734ecff78deb060abd727712bae8ab0489a
+
       - name: Restore pinned Dynarmic checkout
         uses: actions/cache@v4
         with:
