@@ -39,7 +39,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
 
                 return;
             } else {
-                LOGW("Unmapped vertex buffer: 0x{:X}", engine->vertexStream.location);
+                LOGW("Unmapped vertex buffer: 0x{:X}", static_cast<u64>(engine->vertexStream.location));
             }
         }
 
@@ -137,7 +137,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
 
         view.Update(ctx, engine->indexBuffer.address, size, !estimateSize);
         if (!*view) {
-            LOGW("Unmapped index buffer: 0x{:X}", engine->indexBuffer.address);
+            LOGW("Unmapped index buffer: 0x{:X}", static_cast<u64>(engine->indexBuffer.address));
             return;
         }
 
@@ -212,7 +212,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
                     builder.SetTransformFeedbackBuffer(index, *view);
                     return;
                 } else {
-                    LOGW("Unmapped transform feedback buffer: 0x{:X}", engine->streamOutBuffer.address);
+                    LOGW("Unmapped transform feedback buffer: 0x{:X}", static_cast<u64>(engine->streamOutBuffer.address));
                 }
             }
 
