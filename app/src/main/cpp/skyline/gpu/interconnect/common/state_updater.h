@@ -172,7 +172,7 @@ namespace skyline::gpu::interconnect {
 
     struct SetBlendConstantsCmdImpl {
         void Record(GPU &gpu, vk::raii::CommandBuffer &commandBuffer) {
-            commandBuffer.setBlendConstants(blendConstants.data());
+            commandBuffer.setBlendConstants(blendConstants); // new Vulkan-Hpp takes const std::array<float, 4>&, not float*
         }
 
         std::array<float, 4> blendConstants;
