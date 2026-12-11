@@ -260,7 +260,7 @@ namespace skyline::gpu {
             return std::prev(compilePendingDescs.end());
         }()};
 
-        auto pipelineFuture{pool.submit_task(&GraphicsPipelineAssembler::AssemblePipeline, this, descIt, *pipelineLayout)};
+        auto pipelineFuture{pool.submit_task([this, descIt, layout{*pipelineLayout}]() { return AssemblePipeline(descIt, layout); })}; // thread-pool v5 submit_task takes a callable only, no forwarded arguments
         return CompiledPipeline{std::move(descriptorSetLayout), std::move(pipelineLayout), std::move(pipelineFuture)};
     }
 
