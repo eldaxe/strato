@@ -72,7 +72,7 @@ namespace skyline::service::nvdrv {
 
     Result INvDrvServices::Close(type::KSession &session, ipc::IpcRequest &request, ipc::IpcResponse &response) {
         auto fd{request.Pop<FileDescriptor>()};
-        LOGD("Closing NVDRV device ({})", *fd);
+        LOGD("Closing NVDRV device ({})", fd);
 
         driver.CloseDevice(fd);
 
@@ -92,7 +92,7 @@ namespace skyline::service::nvdrv {
         if (event != nullptr) {
             auto handle{state.process->InsertItem<type::KEvent>(event)};
 
-            LOGD("FD: {}, Event ID: {}, Handle: 0x{:X}", *fd, eventId, handle);
+            LOGD("FD: {}, Event ID: {}, Handle: 0x{:X}", fd, eventId, handle);
             response.copyHandles.push_back(handle);
 
             return NVRESULT(NvResult::Success);

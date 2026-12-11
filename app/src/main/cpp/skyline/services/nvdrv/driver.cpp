@@ -13,7 +13,7 @@ namespace skyline::service::nvdrv {
     Driver::Driver(const DeviceState &state) : state(state), core(state) {}
 
     NvResult Driver::OpenDevice(std::string_view path, FileDescriptor fd, const SessionContext &ctx) {
-        LOGD("Opening NvDrv device ({}): {}", *fd, path);
+        LOGD("Opening NvDrv device ({}): {}", fd, path);
         auto pathHash{util::Hash(path)};
 
         #define DEVICE_SWITCH(cases) \
@@ -106,33 +106,33 @@ namespace skyline::service::nvdrv {
     NvResult Driver::Ioctl(FileDescriptor fd, IoctlDescriptor cmd, span<u8> buffer) {
         try {
             std::shared_lock lock(deviceMutex);
-            LOGD("fd: {}, cmd: 0x{:X}, device: {}", *fd, cmd.raw, devices.at(fd)->GetName());
-            TRACE_EVENT("service", "Ioctl", "fd", *fd, "cmd", cmd.raw);
+            LOGD("fd: {}, cmd: 0x{:X}, device: {}", fd, cmd.raw, devices.at(fd)->GetName());
+            TRACE_EVENT("service", "Ioctl", "fd", fd, "cmd", cmd.raw);
             return ConvertResult(LogIoctlResult(devices.at(fd)->Ioctl(cmd, buffer), cmd.raw));
         } catch (const std::out_of_range &) {
-            throw exception("Ioctl was called with invalid fd: {}", *fd);
+            throw exception("Ioctl was called with invalid fd: {}", fd);
         }
     }
 
     NvResult Driver::Ioctl2(FileDescriptor fd, IoctlDescriptor cmd, span<u8> buffer, span<u8> inlineBuffer) {
         try {
             std::shared_lock lock(deviceMutex);
-            LOGD("fd: {}, cmd: 0x{:X}, device: {}", *fd, cmd.raw, devices.at(fd)->GetName());
-            TRACE_EVENT("service", "Ioctl", "fd", *fd, "cmd", cmd.raw);
+            LOGD("fd: {}, cmd: 0x{:X}, device: {}", fd, cmd.raw, devices.at(fd)->GetName());
+            TRACE_EVENT("service", "Ioctl", "fd", fd, "cmd", cmd.raw);
             return ConvertResult(LogIoctlResult(devices.at(fd)->Ioctl2(cmd, buffer, inlineBuffer), cmd.raw));
         } catch (const std::out_of_range &) {
-            throw exception("Ioctl2 was called with invalid fd: {}", *fd);
+            throw exception("Ioctl2 was called with invalid fd: {}", fd);
         }
     }
 
     NvResult Driver::Ioctl3(FileDescriptor fd, IoctlDescriptor cmd, span<u8> buffer, span<u8> inlineBuffer) {
         try {
             std::shared_lock lock(deviceMutex);
-            LOGD("fd: {}, cmd: 0x{:X}, device: {}", *fd, cmd.raw, devices.at(fd)->GetName());
-            TRACE_EVENT("service", "Ioctl", "fd", *fd, "cmd", cmd.raw);
+            LOGD("fd: {}, cmd: 0x{:X}, device: {}", fd, cmd.raw, devices.at(fd)->GetName());
+            TRACE_EVENT("service", "Ioctl", "fd", fd, "cmd", cmd.raw);
             return ConvertResult(LogIoctlResult(devices.at(fd)->Ioctl3(cmd, buffer, inlineBuffer), cmd.raw));
         } catch (const std::out_of_range &) {
-            throw exception("Ioctl3 was called with invalid fd: {}", *fd);
+            throw exception("Ioctl3 was called with invalid fd: {}", fd);
         }
     }
 
@@ -141,18 +141,18 @@ namespace skyline::service::nvdrv {
             std::unique_lock lock(deviceMutex);
             devices.erase(fd);
         } catch (const std::out_of_range &) {
-            LOGW("Trying to close invalid fd: {}", *fd);
+            LOGW("Trying to close invalid fd: {}", fd);
         }
     }
 
     std::shared_ptr<kernel::type::KEvent> Driver::QueryEvent(FileDescriptor fd, u32 eventId) {
-        LOGD("fd: {}, eventId: 0x{:X}, device: {}", *fd, eventId, devices.at(fd)->GetName());
+        LOGD("fd: {}, eventId: 0x{:X}, device: {}", fd, eventId, devices.at(fd)->GetName());
 
         try {
             std::shared_lock lock(deviceMutex);
             return devices.at(fd)->QueryEvent(eventId);
         } catch (const std::exception &) {
-            throw exception("QueryEvent was called with invalid fd: {}", *fd);
+            throw exception("QueryEvent was called with invalid fd: {}", fd);
         }
     }
 }
