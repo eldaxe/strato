@@ -136,16 +136,17 @@ namespace skyline::gpu {
 
         frameIndex = (frameIndex + 1) % swapchainImageCount;
 
-        std::pair<vk::Result, u32> nextImage;
-        while (nextImage = vkSwapchain->acquireNextImage(std::numeric_limits<u64>::max(), *acquireSemaphore, {}), nextImage.first != vk::Result::eSuccess) [[unlikely]] {
-            if (nextImage.first == vk::Result::eSuboptimalKHR)
+        auto nextImage{vkSwapchain->acquireNextImage(std::numeric_limits<u64>::max(), *acquireSemaphore, {})};
+        while (nextImage.result != vk::Result::eSuccess) [[unlikely]] {
+            if (nextImage.result == vk::Result::eSuboptimalKHR)
                 surfaceCondition.wait(lock, [this]() { return vkSurface.has_value(); });
             else
-                throw exception("vkAcquireNextImageKHR returned an unhandled result '{}'", vk::to_string(nextImage.first));
+                throw exception("vkAcquireNextImageKHR returned an unhandled result '{}'", vk::to_string(nextImage.result));
+            nextImage = vkSwapchain->acquireNextImage(std::numeric_limits<u64>::max(), *acquireSemaphore, {});
         }
 
-        auto &nextImageTexture{images.at(nextImage.second)};
-        auto &presentSemaphore{presentSemaphores[nextImage.second]};
+        auto &nextImageTexture{images.at(nextImage.value)};
+        auto &presentSemaphore{presentSemaphores[nextImage.value]};
 
         texture->SynchronizeHost();
         nextImageTexture->CopyFrom(texture, *acquireSemaphore, *presentSemaphore, swapchainFormat, vk::ImageSubresourceRange{
