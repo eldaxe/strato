@@ -4,6 +4,7 @@
 #pragma once
 
 #include <vulkan/vulkan_raii.hpp>
+#include <vulkan/vulkan_hash.hpp> // std::hash<vk::DescriptorSetLayout> for layoutSlots (split out of vulkan.hpp in new Vulkan-Hpp)
 #include <common/spin_lock.h>
 #include <common.h>
 
