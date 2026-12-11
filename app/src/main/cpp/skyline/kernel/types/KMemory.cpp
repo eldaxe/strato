@@ -11,7 +11,7 @@ namespace skyline::kernel::type {
     KMemory::KMemory(const DeviceState &state, KType objectType, size_t size) : KObject{state, objectType}, guest{} {
         fileDescriptor = ASharedMemory_create(objectType == KType::KSharedMemory ? "HOS-KSharedMemory" : "HOS-KTransferMemory", size);
         if (fileDescriptor < 0) [[unlikely]]
-            throw exception("An error occurred while creating shared memory: {}", *fileDescriptor);
+            throw exception("An error occurred while creating shared memory: {}", fileDescriptor);
 
         u8 *hostPtr{static_cast<u8 *>(mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fileDescriptor, 0))};
         if (hostPtr == MAP_FAILED) [[unlikely]]
