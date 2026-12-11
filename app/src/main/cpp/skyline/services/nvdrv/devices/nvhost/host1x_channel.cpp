@@ -17,7 +17,7 @@ namespace skyline::service::nvdrv::device::nvhost {
     }
 
     PosixResult Host1xChannel::SetNvmapFd(In<FileDescriptor> fd) {
-        LOGD("fd: {}", fd);
+        LOGD("fd: {}", *fd);
         return PosixResult::Success;
     }
 

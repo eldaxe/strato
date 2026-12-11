@@ -113,7 +113,7 @@ namespace skyline::service::am {
                 LOGI("Set CPU boost mode to {}", ToString(cpuBoostMode));
                 return {};
             default:
-                LOGE("Unknown CPU boost mode value: 0x{:X}", cpuBoostMode);
+                LOGE("Unknown CPU boost mode value: 0x{:X}", static_cast<u32>(cpuBoostMode));
                 return result::InvalidParameters;
         }
         return {};

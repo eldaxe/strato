@@ -47,7 +47,7 @@ namespace skyline::service::fssrv {
                     case SaveDataSpaceId::Temporary:
                         return "/nand/temp";
                     default:
-                        throw exception("Unsupported savedata ID: {}", spaceId);
+                        throw exception("Unsupported savedata ID: {}", static_cast<u64>(spaceId));
                 }
             }()};
 

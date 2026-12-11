@@ -122,7 +122,7 @@ namespace skyline::input {
                 break;
 
             default:
-                throw exception("Unsupported controller type: {}", newType);
+                throw exception("Unsupported controller type: {}", static_cast<u32>(newType));
         }
 
         switch (newType) {
@@ -196,7 +196,7 @@ namespace skyline::input {
             case NpadControllerType::JoyconRight:
                 return section.rightController;
             default:
-                throw exception("Cannot find corresponding section for ControllerType: {}", type);
+                throw exception("Cannot find corresponding section for ControllerType: {}", static_cast<u32>(type));
         }
     }
 
@@ -215,7 +215,7 @@ namespace skyline::input {
             case NpadControllerType::JoyconRight:
                 return section.rightSixAxis;
             default:
-                throw exception("Cannot find corresponding section for ControllerType: {}", type);
+                throw exception("Cannot find corresponding section for ControllerType: {}", static_cast<u32>(type));
         }
     }
 

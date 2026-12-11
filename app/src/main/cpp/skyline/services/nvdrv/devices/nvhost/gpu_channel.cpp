@@ -71,7 +71,7 @@ namespace skyline::service::nvdrv::device::nvhost {
     }
 
     PosixResult GpuChannel::SetNvmapFd(In<FileDescriptor> fd) {
-        LOGD("fd: {}", fd);
+        LOGD("fd: {}", *fd);
         return PosixResult::Success;
     }
 

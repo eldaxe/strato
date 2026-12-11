@@ -38,7 +38,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
             case engine::Pipeline::Shader::Type::Pixel:
                 return Shader::Stage::Fragment;
             default:
-                throw exception("Invalid shader stage: {}", stage);
+                throw exception("Invalid shader stage: {}", static_cast<u8>(stage));
         }
     }
 
@@ -56,7 +56,7 @@ namespace skyline::gpu::interconnect::maxwell3d {
             case engine::Pipeline::Shader::Type::Pixel:
                 return vk::ShaderStageFlagBits::eFragment;
             default:
-                throw exception("Invalid shader stage: {}", stage);
+                throw exception("Invalid shader stage: {}", static_cast<u8>(stage));
         }
     }
 

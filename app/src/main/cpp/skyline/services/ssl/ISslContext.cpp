@@ -12,7 +12,7 @@ namespace skyline::service::ssl {
             Der = 2,
         } certificateFormat{request.Pop<CertificateFormat>()};
 
-        LOGD("Certificate format: {}", certificateFormat);
+        LOGD("Certificate format: {}", static_cast<u32>(certificateFormat));
 
         response.Push<u64>(0);
         return {};

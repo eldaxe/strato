@@ -1271,7 +1271,7 @@ namespace skyline::kernel::svc {
 
             default:
                 [[unlikely]]
-                LOGE("'arbitrationType' invalid: {}", arbitrationType);
+                LOGE("'arbitrationType' invalid: {}", static_cast<u32>(arbitrationType));
                 ctx.w0 = result::InvalidEnumValue;
                 return;
         }

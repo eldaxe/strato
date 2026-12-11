@@ -108,7 +108,7 @@ namespace skyline::service::hid {
 
         state.input->npad.at(id).updateEvent->Signal();
 
-        LOGD("Npad {} Style Set Update Event Handle: 0x{:X}", id, handle);
+        LOGD("Npad {} Style Set Update Event Handle: 0x{:X}", static_cast<u32>(id), handle);
         response.copyHandles.push_back(handle);
         return {};
     }
