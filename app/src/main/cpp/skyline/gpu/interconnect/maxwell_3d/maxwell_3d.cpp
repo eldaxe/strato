@@ -327,7 +327,18 @@ namespace skyline::gpu::interconnect::maxwell3d {
     }
 
     void Maxwell3D::Draw(engine::DrawTopology topology, bool transformFeedbackEnable, bool indexed, u32 count, u32 first, u32 instanceCount, u32 vertexOffset, u32 firstInstance) {
-        TRACE_EVENT("gpu", "Draw", "indexed", indexed, "count", count, "instanceCount", instanceCount);
+        // New Perfetto supports at most two direct debug annotations; write all three in the lambda.
+        TRACE_EVENT("gpu", "Draw", [&](perfetto::EventContext ctx) {
+            auto *indexedAnnotation{ctx.event()->add_debug_annotations()};
+            indexedAnnotation->set_name("indexed");
+            indexedAnnotation->set_bool_value(indexed);
+            auto *countAnnotation{ctx.event()->add_debug_annotations()};
+            countAnnotation->set_name("count");
+            countAnnotation->set_uint_value(count);
+            auto *instanceAnnotation{ctx.event()->add_debug_annotations()};
+            instanceAnnotation->set_name("instanceCount");
+            instanceAnnotation->set_uint_value(instanceCount);
+        });
 
         StateUpdateBuilder builder{*ctx.executor.allocator};
         vk::PipelineStageFlags srcStageMask{}, dstStageMask{};
