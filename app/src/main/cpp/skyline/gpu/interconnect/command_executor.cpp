@@ -117,7 +117,10 @@ namespace skyline::gpu::interconnect {
                 [&](CheckpointNode &node) {
                     RecordFullBarrier(slot->commandBuffer);
 
-                    TRACE_EVENT_INSTANT("gpu", "CheckpointNode", "id", node.id, [&](perfetto::EventContext ctx) {
+                    TRACE_EVENT_INSTANT("gpu", "CheckpointNode", [&](perfetto::EventContext ctx) {
+                        auto *annotation{ctx.event()->add_debug_annotations()};
+                        annotation->set_name("id");
+                        annotation->set_uint_value(node.id);
                         ctx.event()->add_flow_ids(node.id);
                     });
 
@@ -304,7 +307,10 @@ namespace skyline::gpu::interconnect {
             while (prevCheckpoint != curCheckpoint) {
                 // Make sure to report an event for every checkpoint inbetween the previous and current values, to ensure the perfetto trace is consistent
                 prevCheckpoint++;
-                TRACE_EVENT_INSTANT("gpu", "Checkpoint", "id", prevCheckpoint, [&](perfetto::EventContext ctx) {
+                TRACE_EVENT_INSTANT("gpu", "Checkpoint", [&](perfetto::EventContext ctx) {
+                    auto *annotation{ctx.event()->add_debug_annotations()};
+                    annotation->set_name("id");
+                    annotation->set_uint_value(prevCheckpoint);
                     ctx.event()->add_terminating_flow_ids(prevCheckpoint);
                 });
             }
@@ -600,9 +606,13 @@ namespace skyline::gpu::interconnect {
 
         slot->nodes.emplace_back(node::CheckpointNode{gpu.megaBufferAllocator.Push(cycle, span<u32>(&nextCheckpointId, 1).cast<u8>()), nextCheckpointId});
 
-        TRACE_EVENT_INSTANT("gpu", "Mark Checkpoint", "id", nextCheckpointId, "annotation", [&annotation](perfetto::TracedValue context) {
-            std::move(context).WriteString(annotation.data(), annotation.size());
-        }, [&](perfetto::EventContext ctx) {
+        TRACE_EVENT_INSTANT("gpu", "Mark Checkpoint", [&](perfetto::EventContext ctx) {
+            auto *idAnnotation{ctx.event()->add_debug_annotations()};
+            idAnnotation->set_name("id");
+            idAnnotation->set_uint_value(nextCheckpointId);
+            auto *textAnnotation{ctx.event()->add_debug_annotations()};
+            textAnnotation->set_name("annotation");
+            textAnnotation->set_string_value(annotation.data(), annotation.size());
             ctx.event()->add_flow_ids(nextCheckpointId);
         });
 
