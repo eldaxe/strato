@@ -61,6 +61,9 @@ jobs:
           pin app/libraries/range 5ba39112d2eafbb3c851a16a537f29b445022998
           pin app/libraries/sirit 4ab79a8c023aa63caaa93848b09b9fe8b183b1a9
           pin app/libraries/shader-compiler 8717c8f6d7deab58032e042b027ed84838833824
+          # shader-compiler's fmt formatters predate fmt 12, which requires const parse()/format();
+          # upstream HEAD is still the pinned commit, so const-qualify them in the checkout.
+          grep -rl "struct fmt::formatter" app/libraries/shader-compiler --include='*.h' | xargs perl -i -pe 's/(constexpr auto parse\(format_parse_context& ctx\)) \{/$1 const {/; s/(auto format\(.*FormatContext& ctx\))(\s*->\s*decltype\(ctx\.out\(\)\))? \{/$1 const$2 {/'
           pin app/libraries/adrenotools 8fae8ce254dfc1344527e05301e43f37dea2df80
           pin app/libraries/robin-map 91362aab8f2c63ef90bf7c21fb2c3283ded5ae48
           pin app/libraries/thread-pool bd4533f1f70c2b975cbd5769a60d8eaaea1d2233
