@@ -70,11 +70,11 @@ namespace skyline::gpu {
         if (pool->freeSetCount > 0)
             pool->freeSetCount--;
 
-        return vk::createResultValue(result, descriptorSet, __builtin_FUNCTION(), {
-            vk::Result::eSuccess,
-            vk::Result::eErrorOutOfPoolMemory,
-            vk::Result::eErrorFragmentedPool
-        });
+        // vk::createResultValue was removed from Vulkan-Hpp; keep its contract: the three results below are
+        // returned for the caller to handle, anything else throws.
+        if (result != vk::Result::eSuccess && result != vk::Result::eErrorOutOfPoolMemory && result != vk::Result::eErrorFragmentedPool)
+            vk::detail::throwResultException(result, __builtin_FUNCTION());
+        return vk::ResultValue<vk::DescriptorSet>{result, descriptorSet};
     }
 
     DescriptorAllocator::ActiveDescriptorSet::ActiveDescriptorSet(std::shared_ptr<DescriptorPool> pPool, DescriptorSetSlot *slot) : pool{std::move(pPool)}, slot{slot} {}
