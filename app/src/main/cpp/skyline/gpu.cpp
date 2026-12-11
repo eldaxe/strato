@@ -27,7 +27,7 @@ namespace skyline::gpu {
         if (AsyncLogger::CheckLogLevel(AsyncLogger::LogLevel::Debug)) {
             std::string layers;
             for (const auto &instanceLayer : instanceLayers)
-                layers += fmt::format("\n* {} (Sv{}.{}.{}, Iv{}.{}.{}) - {}", instanceLayer.layerName, VK_API_VERSION_MAJOR(instanceLayer.specVersion), VK_API_VERSION_MINOR(instanceLayer.specVersion), VK_API_VERSION_PATCH(instanceLayer.specVersion), VK_API_VERSION_MAJOR(instanceLayer.implementationVersion), VK_API_VERSION_MINOR(instanceLayer.implementationVersion), VK_API_VERSION_PATCH(instanceLayer.implementationVersion), instanceLayer.description);
+                layers += fmt::format("\n* {} (Sv{}.{}.{}, Iv{}.{}.{}) - {}", instanceLayer.layerName.data(), VK_API_VERSION_MAJOR(instanceLayer.specVersion), VK_API_VERSION_MINOR(instanceLayer.specVersion), VK_API_VERSION_PATCH(instanceLayer.specVersion), VK_API_VERSION_MAJOR(instanceLayer.implementationVersion), VK_API_VERSION_MINOR(instanceLayer.implementationVersion), VK_API_VERSION_PATCH(instanceLayer.implementationVersion), instanceLayer.description.data());
             LOGD("Vulkan Layers:{}", layers);
         }
 
@@ -48,7 +48,7 @@ namespace skyline::gpu {
         if (AsyncLogger::CheckLogLevel(AsyncLogger::LogLevel::Debug)) {
             std::string extensions;
             for (const auto &instanceExtension : instanceExtensions)
-                extensions += fmt::format("\n* {} (v{}.{}.{})", instanceExtension.extensionName, VK_API_VERSION_MAJOR(instanceExtension.specVersion), VK_API_VERSION_MINOR(instanceExtension.specVersion), VK_API_VERSION_PATCH(instanceExtension.specVersion));
+                extensions += fmt::format("\n* {} (v{}.{}.{})", instanceExtension.extensionName.data(), VK_API_VERSION_MAJOR(instanceExtension.specVersion), VK_API_VERSION_MINOR(instanceExtension.specVersion), VK_API_VERSION_PATCH(instanceExtension.specVersion));
             LOGD("Vulkan Instance Extensions:{}", extensions);
         }
 
@@ -316,7 +316,7 @@ namespace skyline::gpu {
         if (AsyncLogger::CheckLogLevel(AsyncLogger::LogLevel::Info)) {
             std::string extensionString;
             for (const auto &extension : deviceExtensions)
-                extensionString += fmt::format("\n* {} (v{}.{}.{})", extension.extensionName, VK_API_VERSION_MAJOR(extension.specVersion), VK_API_VERSION_MINOR(extension.specVersion), VK_API_VERSION_PATCH(extension.specVersion));
+                extensionString += fmt::format("\n* {} (v{}.{}.{})", extension.extensionName.data(), VK_API_VERSION_MAJOR(extension.specVersion), VK_API_VERSION_MINOR(extension.specVersion), VK_API_VERSION_PATCH(extension.specVersion));
 
             std::string queueString;
             u32 familyIndex{};
@@ -325,7 +325,7 @@ namespace skyline::gpu {
 
             auto properties{deviceProperties2.get<vk::PhysicalDeviceProperties2>().properties};
             LOGI("Vulkan Device:\nName: {}\nType: {}\nDriver ID: {}\nVulkan Version: {}.{}.{}\nDriver Version: {}.{}.{}\nQueues:{}\nExtensions:{}\nTraits:{}\nQuirks:{}",
-                         properties.deviceName, vk::to_string(properties.deviceType),
+                         properties.deviceName.data(), vk::to_string(properties.deviceType),
                          vk::to_string(deviceProperties2.get<vk::PhysicalDeviceDriverProperties>().driverID),
                          VK_API_VERSION_MAJOR(properties.apiVersion), VK_API_VERSION_MINOR(properties.apiVersion), VK_API_VERSION_PATCH(properties.apiVersion),
                          VK_API_VERSION_MAJOR(properties.driverVersion), VK_API_VERSION_MINOR(properties.driverVersion), VK_API_VERSION_PATCH(properties.driverVersion),
