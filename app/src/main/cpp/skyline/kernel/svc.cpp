@@ -204,7 +204,7 @@ namespace skyline::kernel::svc {
         state.process->memory.SvcUnmapMemory(span<u8>{source, size}, span<u8>{destination, size});
         state.process->memory.UnmapMemory(span<u8>{destination, size});
 
-        LOGD("Unmapped range {} - {} to {} - {} (Size: 0x{:X} bytes)", fmt::ptr(destination), fmt::ptr(destination + size), source, source + size, size);
+        LOGD("Unmapped range {} - {} to {} - {} (Size: 0x{:X} bytes)", fmt::ptr(destination), fmt::ptr(destination + size), fmt::ptr(source), fmt::ptr(source + size), size);
         ctx.w0 = Result{};
     }
 
