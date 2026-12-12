@@ -76,11 +76,11 @@ jobs:
       - name: Prepare pinned JIT dependencies
         run: |
           DYNARMIC_COMMIT=993d166d13e8639fbbea21f7eb98c684ad1e2bcc
-          AUDIO_CORE_COMMIT=cbb6669d5088c07a3f1092eef0cba0a1248429de
+          AUDIO_CORE_COMMIT=e955676fd91acf4cb517b04f185f75b97a0cfe01
 
           if [ ! -d app/libraries/dynarmic/.git ]; then
             rm -rf app/libraries/dynarmic
-            git clone --filter=blob:none https://github.com/strato-emu/dynarmic.git app/libraries/dynarmic
+            git clone --filter=blob:none https://github.com/eldaxe/dynarmic.git app/libraries/dynarmic
           fi
           if ! git -C app/libraries/dynarmic cat-file -e "${DYNARMIC_COMMIT}^{commit}" 2>/dev/null; then
             git -C app/libraries/dynarmic fetch --no-tags origin "${DYNARMIC_COMMIT}"
